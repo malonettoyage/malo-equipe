@@ -21,11 +21,27 @@
   const saveOut = () => MaloLS.setItem(LS_OUT, JSON.stringify(outbox));
   const changed = () => window.dispatchEvent(new Event('store-change'));
 
+  // Messages du serveur (en anglais) traduits en français
+  function fr(m, defaut) {
+    const t = [
+      [/signups? not allowed|signup.*disabled/i, 'Les inscriptions sont fermées pour le moment. Demande au patron.'],
+      [/already (registered|exists)/i, 'Cette adresse a déjà un compte. Connecte-toi.'],
+      [/invalid login|invalid credentials|invalid grant/i, 'E-mail ou mot de passe incorrect.'],
+      [/email not confirmed/i, 'Adresse e-mail pas encore confirmée.'],
+      [/password.*(at least|short|characters)|weak password/i, 'Mot de passe trop court (8 caractères minimum).'],
+      [/invalid.*email|email.*invalid|unable to validate email/i, 'Adresse e-mail pas valable.'],
+      [/rate limit|too many|seconds/i, 'Trop d\'essais d\'un coup. Attends une minute et réessaie.'],
+      [/refresh token/i, 'Ta connexion a expiré. Reconnecte-toi.'],
+    ];
+    for (const [re, txt] of t) if (re.test(m)) return txt;
+    return defaut;
+  }
+
   // ---------- connexion ----------
   async function authCall(grant, body) {
     const r = await fetch(`${URL0}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error_description || j.msg || 'Connexion impossible');
+    if (!r.ok) throw new Error(fr(j.error_description || j.msg || j.message || '', 'Connexion impossible pour le moment. Réessaie plus tard.'));
     auth = { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in - 60) * 1000, user: j.user.id, email: j.user.email };
     saveAuth();
   }
@@ -130,7 +146,7 @@
     async inscrire(prenom, email, pw) {
       const r = await fetch(`${URL0}/auth/v1/signup`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pw, data: { prenom } }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(/already/i.test(j.msg || j.error_description || '') ? 'Cette adresse a déjà un compte. Connecte-toi.' : (/password/i.test(j.msg || '') ? 'Mot de passe trop court (8 caractères minimum).' : (j.msg || j.error_description || 'Inscription impossible')));
+      if (!r.ok) throw new Error(fr(j.msg || j.error_description || j.message || '', 'Inscription impossible pour le moment. Réessaie plus tard.'));
       if (!j.access_token) throw new Error('Compte créé. Ouvre le mail de confirmation, puis connecte-toi.');
       auth = { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in - 60) * 1000, user: j.user.id, email: j.user.email };
       saveAuth(); await pull();
