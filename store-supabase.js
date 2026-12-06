@@ -1,0 +1,187 @@
+// Données de l'app : MODE SERVEUR (Supabase, Zurich).
+// Même interface que le mode démo (store.js). Tout est d'abord gardé sur le téléphone,
+// puis envoyé au serveur dès qu'il y a du réseau (file d'attente « outbox »).
+// Aucune donnée de prix, facture, acompte, IBAN ou salaire n'est lue ni envoyée.
+(function () {
+  const CFG = window.MALO_CONFIG || {};
+  if (!CFG.supabaseUrl || !CFG.supabaseKey || /[?&]demo\b/.test(location.search)) return; // reste en démo
+  const URL0 = CFG.supabaseUrl.replace(/\/+$/, '');
+  const KEY = CFG.supabaseKey;
+  const LS_AUTH = 'malo-equipe-auth', LS_DATA = 'malo-equipe-cache', LS_OUT = 'malo-equipe-outbox';
+  const demo = window.Store; // pour réutiliser iso / addDays
+  const ms = v => v ? Date.parse(v) : null;
+  const isoT = v => v ? new Date(v).toISOString() : null;
+  const uuid = () => crypto.randomUUID();
+
+  let auth = JSON.parse(localStorage.getItem(LS_AUTH) || 'null');
+  let db = JSON.parse(localStorage.getItem(LS_DATA) || 'null') || { employes: [], chantiers: [], checklist: [], pointages: [], photos: [], notes: [], lu: [], prefs: { nouveau: true, change: true, veille: true, note: false }, synchro: null };
+  let outbox = JSON.parse(localStorage.getItem(LS_OUT) || '[]');
+  const saveAuth = () => localStorage.setItem(LS_AUTH, JSON.stringify(auth));
+  const saveData = () => localStorage.setItem(LS_DATA, JSON.stringify(db));
+  const saveOut = () => localStorage.setItem(LS_OUT, JSON.stringify(outbox));
+  const changed = () => window.dispatchEvent(new Event('store-change'));
+
+  // ---------- connexion ----------
+  async function authCall(grant, body) {
+    const r = await fetch(`${URL0}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error_description || j.msg || 'Connexion impossible');
+    auth = { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in - 60) * 1000, user: j.user.id, email: j.user.email };
+    saveAuth();
+  }
+  async function token() {
+    if (!auth) throw Object.assign(new Error('déconnecté'), { logout: true });
+    if (Date.now() > auth.exp) {
+      try { await authCall('refresh_token', { refresh_token: auth.refresh }); }
+      catch (e) { if (navigator.onLine) { logoutLocal(); throw Object.assign(e, { logout: true }); } throw e; }
+    }
+    return auth.access;
+  }
+  async function api(path, opt = {}) {
+    const t = await token();
+    const r = await fetch(`${URL0}${path}`, Object.assign({}, opt, { headers: Object.assign({ apikey: KEY, Authorization: `Bearer ${t}` }, opt.headers || {}) }));
+    if (r.status === 401) { auth.exp = 0; saveAuth(); }
+    if (!r.ok) { const txt = await r.text(); throw Object.assign(new Error(txt || r.status), { status: r.status }); }
+    const ct = r.headers.get('content-type') || '';
+    return ct.includes('json') ? r.json() : r;
+  }
+  const rest = (path, opt) => api(`/rest/v1/${path}`, opt);
+  function logoutLocal() {
+    auth = null; localStorage.removeItem(LS_AUTH); localStorage.removeItem(LS_DATA); localStorage.removeItem(LS_OUT);
+    db = { employes: [], chantiers: [], checklist: [], pointages: [], photos: [], notes: [], lu: [], prefs: db.prefs, synchro: null }; outbox = [];
+  }
+
+  // ---------- lecture depuis le serveur ----------
+  async function pull() {
+    const depuis = demo.iso(demo.addDays(new Date(), -14));
+    const [emp, ch, ck, pt, ph, nt] = await Promise.all([
+      rest('employes?select=id,prenom,initiales,role&actif=eq.true'),
+      rest(`chantiers?select=id,service,titre,adresse,npa_ville,precision_adresse,date,heure_debut,heure_fin,extreme_urgent,a_ne_pas_faire,acces,contact_nom,contact_tel,options,repetition,deplace_depuis,annule,affectations(employe_id)&date=gte.${depuis}&order=date,heure_debut`),
+      rest('checklist?select=*&order=ordre'),
+      rest(`pointages?select=*&employe_id=eq.${auth.user}`),
+      rest('photos?select=*'),
+      rest('notes?select=*'),
+    ]);
+    // les changements encore en attente gardent la priorité sur ce qui vient du serveur
+    const pending = new Set(outbox.map(o => o.id));
+    db.employes = emp;
+    db.chantiers = ch.map(c => Object.assign(c, { heure_debut: c.heure_debut.slice(0, 5), heure_fin: c.heure_fin.slice(0, 5), equipe: c.affectations.map(a => a.employe_id) }));
+    const keep = (local, server) => server.concat(local.filter(x => pending.has(x.id) && !server.some(s => s.id === x.id))).map(s => pending.has(s.id) ? (local.find(l => l.id === s.id) || s) : s);
+    db.checklist = keep(db.checklist, ck.map(k => Object.assign(k, { le: ms(k.le) })));
+    db.pointages = keep(db.pointages, pt.map(p => Object.assign(p, { debut: ms(p.debut), fin: ms(p.fin), debut_avant: ms(p.debut_avant), fin_avant: ms(p.fin_avant) })));
+    db.photos = keep(db.photos, ph.map(p => Object.assign(p, { prise_le: ms(p.prise_le), envoye: true })));
+    db.notes = keep(db.notes, nt.map(n => Object.assign(n, { ecrite_le: ms(n.ecrite_le) })));
+    db.synchro = Date.now(); saveData();
+  }
+
+  // ---------- envoi au serveur ----------
+  const JSONH = { 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+  async function pushOne(o) {
+    if (o.kind === 'checklist') return rest(`checklist?id=eq.${o.id}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify(o.data) });
+    if (o.kind === 'pointage') return rest('pointages', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify(o.data) });
+    if (o.kind === 'note') return rest('notes', { method: 'POST', headers: JSONH, body: JSON.stringify(o.data) });
+    if (o.kind === 'photo') {
+      const blob = await idbGet(o.id);
+      if (blob) await api(`/storage/v1/object/photos/${o.data.chemin}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: blob });
+      await rest('photos', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=ignore-duplicates,return=minimal' }), body: JSON.stringify(o.data) });
+      const p = db.photos.find(x => x.id === o.id); if (p) { p.envoye = true; saveData(); }
+    }
+  }
+  let flushing = false;
+  async function flush() {
+    if (flushing || !auth || !navigator.onLine) return;
+    flushing = true;
+    try {
+      while (outbox.length) {
+        try { await pushOne(outbox[0]); }
+        catch (e) {
+          if (e.logout) throw e;
+          if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { console.warn('Envoi refusé, ignoré :', e.message); }
+          else throw e; // réseau : on réessaiera plus tard
+        }
+        outbox.shift(); saveOut();
+      }
+    } finally { flushing = false; }
+  }
+  function queue(kind, id, data) {
+    // un seul envoi en attente par élément : le plus récent remplace l'ancien
+    const i = outbox.findIndex(o => o.kind === kind && o.id === id && kind !== 'photo');
+    const op = { kind, id, data };
+    if (i >= 0) outbox[i] = op; else outbox.push(op);
+    saveOut(); flush().catch(() => {});
+  }
+
+  async function sync() {
+    if (!auth || !navigator.onLine) return;
+    try { await flush(); await pull(); changed(); }
+    catch (e) { if (e.logout) changed(); else console.warn('Synchro :', e.message); }
+  }
+
+  // ---------- photos sur le téléphone ----------
+  function idb() { return new Promise((ok, ko) => { const r = indexedDB.open('malo-equipe-photos-serveur', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
+  async function idbPut(k, v) { const d = await idb(); return new Promise((ok, ko) => { const t = d.transaction('p', 'readwrite'); t.objectStore('p').put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); }); }
+  async function idbGet(k) { const d = await idb(); return new Promise((ok, ko) => { const r = d.transaction('p').objectStore('p').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
+
+  window.Store = {
+    mode: 'serveur',
+    iso: demo.iso, addDays: demo.addDays,
+    needsLogin() { return !auth; },
+    async login(email, pw) { await authCall('password', { email, password: pw }); await pull(); },
+    logout() { logoutLocal(); },
+    enregistre() { return db.employes.some(e => e.id === (auth && auth.user)); },
+    email() { return auth && auth.email; },
+    synchro() { return db.synchro; },
+    attente() { return outbox.length; },
+    sync,
+    moi() { return db.employes.find(e => e.id === auth.user) || { id: auth.user, prenom: '', initiales: '?', role: 'equipe' }; },
+    employe(id) { return db.employes.find(e => e.id === id) || { prenom: '?', initiales: '?' }; },
+    chantiers() { return db.chantiers.filter(c => !c.annule && c.equipe.includes(auth.user)).sort((a, b) => (a.date + a.heure_debut).localeCompare(b.date + b.heure_debut)); },
+    chantier(id) { return db.chantiers.find(c => c.id === id); },
+    checklist(cid) { return db.checklist.filter(k => k.chantier_id === cid).sort((a, b) => a.ordre - b.ordre); },
+    setPoint(id, etat) {
+      const k = db.checklist.find(x => x.id === id); k.etat = etat; k.par = etat === 'a_faire' ? null : auth.user; k.le = Date.now(); saveData();
+      queue('checklist', id, { etat: k.etat, par: k.par, le: isoT(k.le) });
+    },
+    pointages(cid) { return db.pointages.filter(p => p.employe_id === auth.user && (!cid || p.chantier_id === cid)); },
+    pointageOuvert() { return db.pointages.find(p => p.employe_id === auth.user && !p.fin); },
+    _pushPointage(p) { queue('pointage', p.id, { id: p.id, chantier_id: p.chantier_id, employe_id: p.employe_id, debut: isoT(p.debut), fin: isoT(p.fin), corrige: !!p.corrige, raison_correction: p.raison_correction || null, debut_avant: isoT(p.debut_avant), fin_avant: isoT(p.fin_avant) }); },
+    commencer(cid) { if (this.pointageOuvert()) return; const p = { id: uuid(), chantier_id: cid, employe_id: auth.user, debut: Date.now(), fin: null, corrige: false }; db.pointages.push(p); saveData(); this._pushPointage(p); },
+    terminer() { const p = this.pointageOuvert(); if (p) { p.fin = Date.now(); saveData(); this._pushPointage(p); } },
+    corriger(id, debut, fin, raison) {
+      const p = db.pointages.find(x => x.id === id);
+      if (!p.corrige) { p.debut_avant = p.debut; p.fin_avant = p.fin; }
+      p.debut = debut; p.fin = fin; p.corrige = true; p.raison_correction = raison; saveData(); this._pushPointage(p);
+    },
+    photos(cid) { return db.photos.filter(p => p.chantier_id === cid).sort((a, b) => b.prise_le - a.prise_le); },
+    async ajouterPhoto(cid, type, piece, blob) {
+      const id = uuid(); const chemin = `${cid}/${id}.jpg`;
+      await idbPut(id, blob);
+      const p = { id, chantier_id: cid, employe_id: auth.user, type, piece, chemin, prise_le: Date.now(), envoye: false };
+      db.photos.push(p); saveData();
+      queue('photo', id, { id, chantier_id: cid, employe_id: auth.user, type, piece, chemin, prise_le: isoT(p.prise_le) });
+      return id;
+    },
+    async photoBlob(id) {
+      const local = await idbGet(id); if (local) return local;
+      const p = db.photos.find(x => x.id === id); if (!p || !navigator.onLine) return null;
+      const r = await api(`/storage/v1/object/authenticated/photos/${p.chemin}`); const b = await r.blob(); idbPut(id, b).catch(() => {}); return b;
+    },
+    notes(cid) { return db.notes.filter(n => n.chantier_id === cid).sort((a, b) => b.ecrite_le - a.ecrite_le); },
+    ajouterNote(cid, texte) { const n = { id: uuid(), chantier_id: cid, employe_id: auth.user, texte, ecrite_le: Date.now() }; db.notes.push(n); saveData(); queue('note', n.id, { id: n.id, chantier_id: cid, employe_id: auth.user, texte, ecrite_le: isoT(n.ecrite_le) }); },
+    prefs() { return db.prefs; },
+    setPref(k, v) { db.prefs[k] = v; saveData(); },
+    notifications() {
+      const out = [];
+      this.chantiers().filter(c => c.date >= demo.iso(new Date())).forEach(c => {
+        if (c.deplace_depuis) out.push({ id: 'd-' + c.id, type: 'deplace', c, t: db.synchro || Date.now() });
+      });
+      return out.map(n => Object.assign(n, { lu: db.lu.includes(n.id) }));
+    },
+    toutLu() { db.lu = this.notifications().map(n => n.id); saveData(); },
+  };
+
+  window.addEventListener('online', () => sync());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  setInterval(() => { if (!document.hidden) sync(); }, 60000);
+  if (auth) setTimeout(sync, 0);
+})();
