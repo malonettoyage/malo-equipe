@@ -3,7 +3,7 @@
   const S = window.Store;
   const $app = document.getElementById('app');
   const pad = n => String(n).padStart(2, '0');
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   const JC = ['DI', 'LU', 'MA', 'ME', 'JE', 'VE', 'SA'];
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -161,7 +161,7 @@
     const html = rooms.map(r => {
       const pts = ck.filter(k => k.piece === r); const ok = pts.filter(k => k.etat !== 'a_faire').length;
       const all = ok === pts.length;
-      const isOpen = openRooms[r] ?? !all;
+      const isOpen = (openRooms[r] != null ? openRooms[r] : !all);
       if (!isOpen) return `<div class="card room"><button class="rh" data-act="room" data-r="${esc(r)}"><span class="ck round ${all ? 'on' : ''}">${all ? I.check : ''}</span><b style="font-weight:600">${esc(r)}</b><span class="mono" style="margin-left:auto;${all ? 'color:var(--green-ink)' : ''}">${all ? `Tout est fait · ${pts.length}` : `${ok} sur ${pts.length}`} ›</span></button></div>`;
       return `<div class="card room"><div class="rh"><button data-act="room" data-r="${esc(r)}" style="text-align:left"><b style="font-weight:600">${esc(r)}</b><div class="mono">${ok} sur ${pts.length}</div></button><button class="pill" style="background:#fff;border:1px solid var(--line)" data-act="allroom" data-r="${esc(r)}">Tout cocher</button></div>
         ${pts.map(k => {
@@ -435,7 +435,7 @@
   // ---------- CONNEXION ----------
   function vLogin(err) {
     return `<div class="scr login"><div class="ill" style="width:64px;height:64px;border-radius:16px;background:var(--green);color:#fff;font-weight:800;font-size:30px;display:grid;place-items:center">M</div>
-      <div class="title" style="margin-top:18px">Malo · équipe</div><div class="sub">Connecte-toi avec le compte reçu de Malo Nettoyage.</div>
+      <div class="title" style="margin-top:18px">Malo · équipe</div><div class="sub">Connecte-toi, ou crée ton compte si tu es nouveau.</div>
       <form id="lg" style="margin-top:18px"><input type="email" id="le" autocomplete="username" placeholder="E-mail" required>
       <input type="password" id="lp" autocomplete="current-password" placeholder="Mot de passe" required>
       ${err ? `<div class="dont" style="margin-top:10px">${esc(err)}</div>` : ''}

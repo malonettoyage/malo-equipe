@@ -15,6 +15,22 @@
 </head>
 <body>
 <div id="app"></div>
+<script>
+// Filet de sécurité : jamais de page blanche, on montre ce qui bloque.
+(function () {
+  var errs = [];
+  function show() {
+    var a = document.getElementById('app');
+    if (a && a.innerHTML.trim()) return;
+    a.innerHTML = '<div style="padding:60px 24px;font:15px -apple-system,sans-serif;color:#1c2420"><b style="font-size:20px">L\'app ne s\'ouvre pas</b>'
+      + '<p>Mets à jour l\'iPhone (Réglages › Général › Mise à jour) puis réessaie dans Safari.</p>'
+      + '<button onclick="location.reload()" style="padding:12px 18px;border-radius:12px;border:0;background:#2d5a43;color:#fff;font-size:15px">Réessayer</button>'
+      + '<p style="color:#8a948e;font-size:12px;margin-top:24px">Pour Malo : ' + (errs.join(' | ') || 'rien affiché') + ' · ' + navigator.userAgent + '</p></div>';
+  }
+  window.addEventListener('error', function (e) { errs.push((e.message || 'erreur') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); });
+  window.addEventListener('load', function () { setTimeout(show, 1500); });
+})();
+</script>
 <script src="config.js"></script>
 <script src="store.js"></script>
 <script src="store-supabase.js"></script>
