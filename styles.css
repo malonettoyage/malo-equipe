@@ -204,3 +204,19 @@ input,textarea,select{font:inherit}
 .acc{margin-left:auto;display:flex;gap:6px;flex:none}
 .acc button{font-size:13px;font-weight:600;padding:8px 12px;border-radius:99px}
 .acc .y{background:var(--green);color:#fff}.acc .n2{background:#fff;border:1px solid var(--line);color:var(--muted)}
+
+/* patron : formulaire chantier */
+.addbtn{width:38px;height:38px;border-radius:50%;background:var(--green);color:#fff;font-size:24px;line-height:1;display:grid;place-items:center;flex:none}
+.form .fl{display:block;font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 2px 6px}
+.form .in{display:block;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:16px;margin-bottom:6px;color:var(--ink);min-width:0;-webkit-appearance:none;appearance:none}
+.form textarea.in{resize:none;line-height:1.4}
+.form .two{display:flex;gap:6px}.form .two .in{flex:1}
+.form .chips button{display:inline-flex;align-items:center;gap:6px}
+.form .chips i{width:8px;height:8px;border-radius:50%}
+.form .chips button.on{border-color:var(--green);background:var(--green-soft)}
+.chk{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid var(--line);text-align:left}
+.chk:last-child{border-bottom:0}
+.box{width:24px;height:24px;border-radius:7px;border:1.5px solid #cfd5cf;display:grid;place-items:center;flex:none;margin-left:auto;font-size:13px;color:transparent;font-weight:800}
+.box.on{background:var(--green);border-color:var(--green);color:#fff}
+.btn.red{background:var(--red);color:#fff}
+.card>.mem+.link,.card>.link{border-top:0}

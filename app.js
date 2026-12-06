@@ -122,7 +122,7 @@
     }).join('');
     return `<div class="scr">
       <span class="mono">${m.getDate()} – ${end.getDate()} ${MOIS[end.getMonth()]}</span>
-      <div class="wtop"><div class="title">Semaine ${weekNo(m)}</div><div class="arrows"><button data-act="wk" data-d="-1" aria-label="Semaine d'avant">‹</button><button data-act="wk" data-d="1" aria-label="Semaine d'après">›</button></div></div>
+      <div class="wtop"><div class="title">Semaine ${weekNo(m)}</div><div class="arrows">${patron() ? '<button class="addbtn" data-go="#/nouveau" aria-label="Nouveau chantier" style="margin-right:4px">+</button>' : ''}<button data-act="wk" data-d="-1" aria-label="Semaine d'avant">‹</button><button data-act="wk" data-d="1" aria-label="Semaine d'après">›</button></div></div>
       <div class="days">${days.map(d => { const dd = parseD(d); const n = by(d).length; const we = dd.getDay() === 0 || dd.getDay() === 6;
         return `<button data-act="day" data-d="${d}" class="${d === sel ? 'on' : ''} ${we ? 'we' : ''}"><span class="l">${JC[dd.getDay()]}</span><span class="n">${dd.getDate()}</span><span class="c">${we && !n ? '' : (n || '–')}</span></button>`; }).join('')}</div>
       ${list}</div>${tabs('semaine')}`;
@@ -370,7 +370,7 @@
         <div class="meta"><span>${c.equipe.map(avOf).join('')}</span>${ck.length ? `<span>Checklist <b>${ok}/${ck.length}</b></span>` : ''}<span>Photos <b>${S.photos(c.id).length}</b></span><span>Notes <b>${S.notes(c.id).length}</b></span></div></button>`;
     };
     return `<div class="scr"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono">${JC[now.getDay()].toLowerCase()}. ${now.getDate()}.${now.getMonth() + 1}</span><span class="pa">PATRON</span></div>
-      <div class="title">Bonjour ${esc(S.moi().prenom)}</div><div class="sub">${cs.length} chantier${cs.length > 1 ? 's' : ''} · ${auTravail} personne${auTravail > 1 ? 's' : ''} au travail</div>
+      <div class="wtop" style="align-items:center"><div class="title">Bonjour ${esc(S.moi().prenom)}</div><button class="addbtn" data-go="#/nouveau" aria-label="Nouveau chantier">+</button></div><div class="sub">${cs.length} chantier${cs.length > 1 ? 's' : ''} · ${auTravail} personne${auTravail > 1 ? 's' : ''} au travail</div>
       ${al.length ? `<span class="mono sec">À regarder · ${al.length}</span><div class="card">${al.map(a => `<button class="alert" data-go="${a.go}"><span class="ic" style="background:${a.bg};color:${a.fg}">${a.ic}</span><div><b style="font-weight:600">${a.t}</b><div class="sub" style="font-size:12px">${a.d}</div></div><span class="btn2">Voir ›</span></button>`).join('')}</div>` : ''}
       <span class="mono sec">Chantiers du jour</span>
       ${cs.length ? `<div class="card">${cs.map(site).join('')}</div>` : '<div class="free">Pas de chantier aujourd\'hui.</div>'}
@@ -385,9 +385,12 @@
     const phs = S.photos(id); const shown = pFilt === 'tout' ? phs : phs.filter(p => p.type === pFilt);
     const ns = S.notes(id);
     setTimeout(async () => { for (const p of shown) { const el = document.getElementById('g-' + p.id); if (el && !el.src) { try { const b = await S.photoBlob(p.id); if (b) el.src = URL.createObjectURL(b); } catch (e) {} } } }, 0);
-    return `<div class="scr"><a class="back" href="#/">‹ Aujourd'hui</a>
+    const eq = c.equipe || [];
+    return `<div class="scr" style="padding-bottom:40px"><div style="display:flex;justify-content:space-between;align-items:center"><a class="back" href="#/">‹ Aujourd'hui</a><a class="back" href="#/c/${id}/modifier">Modifier</a></div>
       <div style="margin-top:6px">${svcTag(c)} ${urgTag(c)}</div>
       <div class="title" style="font-size:24px">${esc(c.adresse)}</div><div class="sub">${JOURS[parseD(c.date).getDay()]} ${ddmm(c.date)} · prévu ${hm(c.heure_debut)} – ${hm(c.heure_fin)}</div>
+      <span class="mono sec">Qui y va</span>
+      <div class="card">${eq.map((eid, i) => `<div class="mem"><span class="av ${['', 'b', 'c'][i % 3]}">${esc(S.employe(eid).initiales)}</span><div class="n">${esc(S.employe(eid).prenom)}</div></div>`).join('')}<button class="link" data-act="equipe" data-id="${id}" style="width:100%;color:var(--green-ink);font-weight:600"><span>${eq.length ? 'Changer les personnes' : 'Choisir qui y va'}</span><span>›</span></button></div>
       <span class="mono sec">Heures pointées</span>
       ${ps.length ? `<div class="card">${ps.map((p, i) => { const e = S.employe(p.employe_id); return `<div class="hr"><span class="av ${['', 'b', 'c'][i % 3]}" style="width:28px;height:28px;margin:0;border:0">${esc(e.initiales)}</span><div><div class="n">${esc(e.prenom)}</div><div class="d">${clock(p.debut)} – ${p.fin ? clock(p.fin) : 'en cours'}${p.corrige ? ` · <span style="color:var(--orange)">corrigée (avant ${p.debut_avant ? clock(p.debut_avant) : '?'} – ${p.fin_avant ? clock(p.fin_avant) : 'en cours'})</span>` : ''}</div></div><span class="v">${dur(lenP(p))}</span></div>`; }).join('')}</div>` : '<div class="free">Personne n\'a encore commencé.</div>'}
       ${ck.length ? `<span class="mono sec">Checklist · ${ok} sur ${ck.length}${na.length ? ` · ${na.length} pas concerné` : ''}</span>
@@ -396,8 +399,75 @@
       ${shown.length ? `<div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:8px">${shown.map(p => `<div><img id="g-${p.id}" alt=""><span>${{ avant: 'AV', apres: 'AP', probleme: '!' }[p.type]} ${clock(p.prise_le)}</span></div>`).join('')}</div>` : '<div class="free" style="margin-top:8px">Pas de photo.</div>'}
       <span class="mono sec">Notes</span>
       ${ns.length ? ns.map(n => `<div class="note"><div class="m"><b style="color:var(--ink)">${esc(S.employe(n.employe_id).prenom)}</b><span>${ddmm(S.iso(new Date(n.ecrite_le)))} · ${clock(n.ecrite_le)}</span></div>${esc(n.texte)}</div>`).join('') : '<div class="free">Pas de note.</div>'}
+      <button data-act="suppr" data-id="${id}" style="display:block;margin:26px auto 0;color:var(--red);font-weight:600;font-size:14.5px;padding:10px">Supprimer le chantier</button>
       </div>`;
   }
+  // ---------- PATRON : NOUVEAU / MODIFIER UN CHANTIER (jamais de prix) ----------
+  const CK_FIN_DE_BAIL = [['Cuisine', 'Four intérieur et plaques'], ['Cuisine', 'Frigo et congélateur'], ['Cuisine', 'Hotte et filtre'],
+    ['Salle de bain', 'Joints silicone', 'Souvent oublié'], ['Salle de bain', 'Calcaire robinets et paroi'], ['Salle de bain', 'Miroir et armoire de toilette'], ['Salle de bain', 'Grille de ventilation'],
+    ['Salon', 'Fenêtres et cadres'], ['Salon', 'Stores'], ['Salon', 'Plinthes'], ['Salon', 'Prises et interrupteurs']].map(([piece, libelle, aide]) => ({ piece, libelle, aide }));
+  const equipeActive = () => S.membres().filter(m => m.actif && m.role !== 'patron');
+  function vForm(id) {
+    const c = id ? S.chantier(id) : null; if (id && !c) return vPJour();
+    const v = c || { service: 'fin_de_bail', titre: '', adresse: '', npa_ville: '1530 Payerne', precision_adresse: '', date: today(), heure_debut: '08:00', heure_fin: '12:00', extreme_urgent: false, a_ne_pas_faire: [], acces: '', contact_nom: '', contact_tel: '', equipe: [] };
+    const hasCk = c && S.checklist(c.id).length;
+    const inp = (k, ph, type = 'text', extra = '') => `<input class="in" id="f-${k}" type="${type}" placeholder="${ph}" value="${esc(v[k] || '')}" ${extra}>`;
+    const membres = equipeActive();
+    return `<div class="scr form" style="padding-bottom:120px"><div style="display:flex;justify-content:space-between;align-items:center"><a class="back" href="${c ? '#/c/' + c.id : '#/'}" style="font-weight:500">Annuler</a><span class="mono">${c ? 'Modifier' : 'Nouveau'}</span></div>
+      <div class="title" style="font-size:24px">${c ? 'Modifier le chantier' : 'Nouveau chantier'}</div>
+      <span class="fl">Service</span>
+      <div class="chips" id="f-svc">${Object.entries(SERVICE).map(([k, t]) => `<button type="button" data-act="fsvc" data-v="${k}" class="${v.service === k ? 'on' : ''}"><i style="background:${col(k)}"></i>${t}</button>`).join('')}</div>
+      <span class="fl">Titre</span>${inp('titre', 'Ex. TEST – Fin de bail Mme Démo')}
+      <span class="fl">Adresse</span>${inp('adresse', 'Rue et numéro')}
+      <div class="two">${inp('npa_ville', 'NPA et ville')}${inp('precision_adresse', 'Étage, porte…')}</div>
+      <span class="fl">Quand</span>
+      <div class="two">${inp('date', '', 'date')}</div>
+      <div class="two">${inp('heure_debut', '', 'time')}${inp('heure_fin', '', 'time')}</div>
+      <div class="card" style="margin-top:4px"><button type="button" class="li" data-act="ftg" data-k="urg" style="width:100%">Extrême urgent<span class="sw ${v.extreme_urgent ? 'on' : ''}" id="f-urg"></span></button></div>
+      <span class="fl">Qui y va</span>
+      ${membres.length ? `<div class="chips" id="f-qui">${membres.map(m => `<button type="button" data-act="fqui" data-v="${m.id}" class="${(v.equipe || []).includes(m.id) ? 'on' : ''}">${esc(m.prenom)}</button>`).join('')}</div>` : '<div class="free">Personne dans l\'équipe pour l\'instant. Accepte d\'abord les membres dans Équipe.</div>'}
+      <span class="fl">À ne pas faire <span style="text-transform:none;letter-spacing:0;font-family:inherit;font-weight:500">· une chose par ligne</span></span>
+      <textarea class="in" id="f-anpf" rows="3" placeholder="Ex. Ne pas toucher au parquet">${esc((v.a_ne_pas_faire || []).join('\n'))}</textarea>
+      <span class="fl">Accès</span>${inp('acces', 'Ex. clé chez la concierge')}
+      <span class="fl">Contact sur place</span>
+      <div class="two">${inp('contact_nom', 'Nom')}${inp('contact_tel', 'Téléphone', 'tel')}</div>
+      ${hasCk ? '' : `<div id="f-ckrow" style="${v.service === 'fin_de_bail' ? '' : 'display:none'}"><span class="fl">Checklist</span><div class="card"><button type="button" class="li" data-act="ftg" data-k="ck" style="width:100%;text-align:left"><span>Checklist type Fin de bail<br><span class="sub" style="font-size:12px">11 points · cuisine, salle de bain, salon</span></span><span class="sw on" id="f-ck"></span></button></div></div>`}
+      <div class="hint">Aucun prix ici : l'app ne connaît ni les montants, ni les factures.</div>
+      </div><div class="foot"><button class="btn pri" data-act="fsave" data-id="${c ? c.id : ''}">${c ? 'Enregistrer' : 'Créer le chantier'}</button></div>`;
+  }
+  function saveForm(id) {
+    const g = k => (document.getElementById('f-' + k) || {}).value; const t = k => (g(k) || '').trim();
+    const svc = document.querySelector('#f-svc .on'); const qui = [...document.querySelectorAll('#f-qui .on')].map(b => b.dataset.v);
+    const c = { id: id || undefined, service: svc ? svc.dataset.v : 'fin_de_bail', titre: t('titre'), adresse: t('adresse'), npa_ville: t('npa_ville'), precision_adresse: t('precision_adresse') || null,
+      date: g('date'), heure_debut: g('heure_debut'), heure_fin: g('heure_fin'), extreme_urgent: document.getElementById('f-urg').classList.contains('on'),
+      a_ne_pas_faire: t('anpf').split('\n').map(x => x.trim()).filter(Boolean), acces: t('acces') || null, contact_nom: t('contact_nom') || null, contact_tel: t('contact_tel') || null };
+    if (!c.titre || !c.adresse || !c.npa_ville) return toast('Il manque le titre ou l\'adresse');
+    if (!c.date || !c.heure_debut || !c.heure_fin) return toast('Il manque la date ou les heures');
+    if (c.heure_fin <= c.heure_debut) return toast('La fin doit être après le début');
+    const ckOn = document.getElementById('f-ck'); const ck = ckOn && ckOn.classList.contains('on') && c.service === 'fin_de_bail' ? CK_FIN_DE_BAIL : null;
+    const nid = S.enregistrerChantier(c, qui, ck);
+    location.hash = '#/c/' + nid; toast(id ? 'Chantier modifié' : `Chantier créé${qui.length ? ' · visible chez ' + qui.map(q => S.employe(q).prenom).join(', ') : ''}`);
+  }
+  function sheetEquipe(cid) {
+    const c = S.chantier(cid); const sel = new Set(c.equipe || []); const ms = equipeActive();
+    openSheet(`<div class="title" style="font-size:22px">Qui y va ?</div><div class="sub">Le chantier apparaît sur leur téléphone dès que tu enregistres.</div>
+      ${ms.length ? `<div class="card" style="margin-top:12px" id="eqs">${ms.map((m, i) => `<button class="chk" data-v="${m.id}" style="width:100%"><span class="av ${['', 'b', 'c'][i % 3]}" style="width:30px;height:30px;margin:0;border:0">${esc(m.initiales)}</span><b style="font-weight:600">${esc(m.prenom)}</b><span class="box ${sel.has(m.id) ? 'on' : ''}">✓</span></button>`).join('')}</div>` : '<div class="free" style="margin-top:12px">Personne dans l\'équipe pour l\'instant. Accepte d\'abord les membres dans Équipe.</div>'}
+      <button class="btn pri" style="margin-top:14px" id="save">Enregistrer</button><button class="btn sec2" style="margin-top:8px" data-act="close">Annuler</button>`, sh => {
+      const lab = () => { sh.querySelector('#save').textContent = `Enregistrer · ${sel.size} personne${sel.size > 1 ? 's' : ''}`; }; lab();
+      const box = sh.querySelector('#eqs'); if (box) box.onclick = e => { const b = e.target.closest('.chk'); if (!b) return; const v = b.dataset.v; sel.has(v) ? sel.delete(v) : sel.add(v); b.querySelector('.box').classList.toggle('on', sel.has(v)); lab(); };
+      sh.querySelector('#save').onclick = () => { S.setEquipe(cid, [...sel]); closeSheet(); render(); toast('C\'est enregistré'); };
+    });
+  }
+  function sheetSuppr(cid) {
+    const c = S.chantier(cid); const nh = S.tousPointages(cid).length;
+    openSheet(`<div class="title" style="font-size:22px">Supprimer ce chantier ?</div>
+      <div class="sub" style="font-size:14px;margin-top:6px;line-height:1.45">« ${esc(c.titre)} » disparaît pour tout le monde, avec ses <b style="color:var(--ink)">heures, photos, notes et checklist</b>. On ne peut pas revenir en arrière.</div>
+      ${nh ? `<div class="hint" style="background:var(--orange-soft);color:var(--orange)">Attention : ${nh} pointage${nh > 1 ? 's' : ''} d'heures sur ce chantier ${nh > 1 ? 'seront effacés' : 'sera effacé'}.</div>` : ''}
+      <button class="btn red" style="margin-top:14px" id="del">Supprimer définitivement</button><button class="btn sec2" style="margin-top:8px" data-act="close">Garder</button>`, sh => {
+      sh.querySelector('#del').onclick = () => { S.supprimerChantier(cid); closeSheet(); location.hash = '#/'; toast('Chantier supprimé'); };
+    });
+  }
+
   let hOff = 0;
   function vPHeures() {
     const m = S.addDays(monday(new Date()), hOff * 7); const fin = S.addDays(m, 7).getTime();
@@ -468,6 +538,7 @@
     const h = location.hash.replace(/^#\/?/, '');
     const p = h.split('/');
     let html;
+    if (patron() && (p[0] === 'nouveau' || (p[0] === 'c' && p[2] === 'modifier'))) { $app.innerHTML = vForm(p[0] === 'nouveau' ? null : p[1]); return; }
     if (patron() && !(p[0] === 'c' && p[2]) && ['', 'heures', 'equipe', 'c', 'moi', 'notifs'].includes(p[0])) {
       $app.innerHTML = p[0] === 'heures' ? vPHeures() : p[0] === 'equipe' ? vEquipe() : p[0] === 'c' ? vPChantier(p[1]) : vPJour();
       return;
@@ -519,6 +590,12 @@
     else if (a === 'notifs') toast(S.mode === 'demo' ? 'Les notifications marcheront une fois l\'app branchée au serveur.' : 'Demande envoyée');
     else if (a === 'logout') { if (confirm('Se déconnecter ? Les photos et heures pas encore envoyées seront perdues.' + (S.attente && S.attente() ? ` (${S.attente()} en attente)` : ''))) { S.logout(); location.hash = '#/'; render(); } }
     else if (a === 'resync') { await S.sync(); render(); }
+    else if (a === 'fsvc') { document.querySelectorAll('#f-svc button').forEach(x => x.classList.toggle('on', x === b)); const r = document.getElementById('f-ckrow'); if (r) r.style.display = b.dataset.v === 'fin_de_bail' ? '' : 'none'; }
+    else if (a === 'fqui') b.classList.toggle('on');
+    else if (a === 'ftg') document.getElementById('f-' + b.dataset.k).classList.toggle('on');
+    else if (a === 'fsave') saveForm(b.dataset.id);
+    else if (a === 'equipe') sheetEquipe(b.dataset.id);
+    else if (a === 'suppr') sheetSuppr(b.dataset.id);
     else if (a === 'pfilt') { pFilt = b.dataset.v; render(); }
     else if (a === 'hwk') { hOff += Number(b.dataset.d); render(); }
     else if (a === 'statut') { const m = S.membres().find(x => x.id === b.dataset.id); const v = b.dataset.v;

@@ -144,6 +144,19 @@ window.MaloIDB = function (nom) {
     photoBlob: idbGet,
     notes(cid) { return db.notes.filter(n => n.chantier_id === cid).sort((a, b) => b.ecrite_le - a.ecrite_le); },
     ajouterNote(cid, texte) { db.notes.push({ id: 'n-' + uid(), chantier_id: cid, employe_id: db.moi, texte, ecrite_le: Date.now() }); save(); },
+    enregistrerChantier(c, equipe, cklist) {
+      const id = c.id || 'c-' + uid(); const old = db.chantiers.find(x => x.id === id);
+      const data = Object.assign({}, c, { id, extreme_urgent: !!c.extreme_urgent, a_ne_pas_faire: c.a_ne_pas_faire || [] });
+      if (old) Object.assign(old, data); else db.chantiers.push(Object.assign({ options: [], annule: false, equipe: [] }, data));
+      if (equipe) this.setEquipe(id, equipe);
+      if (cklist && cklist.length && !this.checklist(id).length) cklist.forEach((k, i) => db.checklist.push({ id: 'k-' + uid(), chantier_id: id, piece: k.piece, ordre: i + 1, libelle: k.libelle, aide: k.aide || null, etat: 'a_faire', par: null }));
+      save(); return id;
+    },
+    setEquipe(cid, ids) { const c = db.chantiers.find(x => x.id === cid); if (c) c.equipe = ids.slice(); save(); },
+    supprimerChantier(cid) {
+      db.chantiers = db.chantiers.filter(x => x.id !== cid);
+      ['checklist', 'pointages', 'photos', 'notes'].forEach(k => { db[k] = db[k].filter(x => x.chantier_id !== cid); }); save();
+    },
     prefs() { return db.prefs; },
     setPref(k, v) { db.prefs[k] = v; save(); },
     notifications() {

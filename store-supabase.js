@@ -97,6 +97,17 @@
     if (o.kind === 'checklist') return rest(`checklist?id=eq.${o.id}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'pointage') return rest('pointages', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify(o.data) });
     if (o.kind === 'employe') return rest(`employes?id=eq.${o.id}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify(o.data) });
+    if (o.kind === 'chantier') return rest('chantiers', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify(o.data) });
+    if (o.kind === 'equipe') {
+      await rest(`affectations?chantier_id=eq.${o.id}`, { method: 'DELETE', headers: JSONH });
+      if (o.data.length) await rest('affectations', { method: 'POST', headers: JSONH, body: JSON.stringify(o.data.map(e => ({ chantier_id: o.id, employe_id: e }))) });
+      return;
+    }
+    if (o.kind === 'cklist') return rest('checklist', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=ignore-duplicates,return=minimal' }), body: JSON.stringify(o.data) });
+    if (o.kind === 'suppr') {
+      if (o.data.length) await api('/storage/v1/object/photos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: o.data }) }).catch(e => console.warn('Photos non effacées :', e.message));
+      return rest(`chantiers?id=eq.${o.id}`, { method: 'DELETE', headers: JSONH });
+    }
     if (o.kind === 'note') return rest('notes', { method: 'POST', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'photo') {
       const blob = await idbGet(o.id);
@@ -198,6 +209,30 @@
     },
     notes(cid) { return db.notes.filter(n => n.chantier_id === cid).sort((a, b) => b.ecrite_le - a.ecrite_le); },
     ajouterNote(cid, texte) { const n = { id: uuid(), chantier_id: cid, employe_id: auth.user, texte, ecrite_le: Date.now() }; db.notes.push(n); saveData(); queue('note', n.id, { id: n.id, chantier_id: cid, employe_id: auth.user, texte, ecrite_le: isoT(n.ecrite_le) }); },
+    // ---- patron : créer, modifier, attribuer, supprimer (jamais de prix) ----
+    enregistrerChantier(c, equipe, cklist) {
+      const id = c.id || uuid(); const champs = ['service', 'titre', 'adresse', 'npa_ville', 'precision_adresse', 'date', 'heure_debut', 'heure_fin', 'extreme_urgent', 'a_ne_pas_faire', 'acces', 'contact_nom', 'contact_tel'];
+      const data = { id }; champs.forEach(k => { data[k] = c[k] === undefined ? null : c[k]; });
+      data.extreme_urgent = !!c.extreme_urgent; data.a_ne_pas_faire = c.a_ne_pas_faire || [];
+      const old = db.chantiers.find(x => x.id === id);
+      if (old) Object.assign(old, data); else db.chantiers.push(Object.assign({ options: [], annule: false, equipe: [] }, data));
+      queue('chantier', id, data);
+      if (equipe) this.setEquipe(id, equipe);
+      if (cklist && cklist.length && !this.checklist(id).length) {
+        const rows = cklist.map((k, i) => ({ id: uuid(), chantier_id: id, piece: k.piece, ordre: i + 1, libelle: k.libelle, aide: k.aide || null, etat: 'a_faire' }));
+        db.checklist.push(...rows.map(r => Object.assign({ par: null }, r))); queue('cklist', id, rows);
+      }
+      saveData(); return id;
+    },
+    setEquipe(cid, ids) { const c = db.chantiers.find(x => x.id === cid); if (c) c.equipe = ids.slice(); saveData(); queue('equipe', cid, ids.slice()); },
+    supprimerChantier(cid) {
+      const chemins = db.photos.filter(p => p.chantier_id === cid).map(p => p.chemin);
+      outbox = outbox.filter(o => !(o.id === cid || (o.data && o.data.chantier_id === cid) || (o.kind === 'cklist' && o.id === cid))); saveOut();
+      ['chantiers'].forEach(t => { db[t] = db[t].filter(x => x.id !== cid); });
+      ['checklist', 'pointages', 'photos', 'notes'].forEach(t => { db[t] = db[t].filter(x => x.chantier_id !== cid); });
+      saveData();
+      queue('suppr', cid, chemins);
+    },
     prefs() { return db.prefs; },
     setPref(k, v) { db.prefs[k] = v; saveData(); },
     notifications() {
