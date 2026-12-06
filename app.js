@@ -32,10 +32,12 @@
     cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
     pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
     tel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+    team: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2a5.5 5.5 0 0 1 6 5.8"/></svg>',
     check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg>',
   };
 
-  const tabs = on => `<nav class="tabs">${[['', 'sun', "Aujourd'hui"], ['semaine', 'cal', 'Semaine'], ['heures', 'clk', 'Heures'], ['moi', 'me', 'Moi']]
+  const patron = () => !!(S.estPatron && S.estPatron());
+  const tabs = on => `<nav class="tabs">${[['', 'sun', "Aujourd'hui"], ['semaine', 'cal', 'Semaine'], ['heures', 'clk', 'Heures'], patron() ? ['equipe', 'team', 'Équipe'] : ['moi', 'me', 'Moi']]
     .map(([h, i, t]) => `<a href="#/${h}" class="${on === h ? 'on' : ''}">${I[i]}${t}</a>`).join('')}</nav>`;
   const bell = () => { const n = S.notifications().filter(x => !x.lu).length; return `<a class="bell" href="#/notifs" aria-label="Notifications">${I.bell}${n ? `<span class="badge">${n}</span>` : ''}</a>`; };
   const svcTag = c => `<span class="tag t-gr" style="background:color-mix(in srgb,${col(c.service)} 14%,#fff);color:${col(c.service)}">${SERVICE[c.service]}${c.titre ? ' · ' + esc(c.titre) : ''}</span>`;
@@ -343,6 +345,93 @@
     });
   }
 
+  // ---------- ESPACE PATRON ----------
+  const lenP = p => (p.fin || Date.now()) - p.debut;
+  const avOf = (id, i) => { const e = S.employe(id); return `<span class="av ${['', 'b', 'c'][i % 3]}">${esc(e.initiales)}</span>`; };
+  function alertes() {
+    const out = [];
+    S.membres().filter(m => m.statut === 'attente').forEach(m => out.push({ ic: '+', bg: 'var(--green-soft)', fg: 'var(--green-ink)', t: `Nouveau membre : ${esc(m.prenom)}`, d: "attend ton accord", go: '#/equipe' }));
+    const cs = S.tousChantiers(); const byId = id => cs.find(c => c.id === id);
+    cs.forEach(c => S.checklist(c.id).filter(k => k.etat === 'souci').forEach(k => out.push({ ic: '!', bg: 'var(--red-soft)', fg: 'var(--red)', t: 'Souci signalé', d: `${esc(k.libelle)} · ${esc(c.adresse)}${k.par ? ' · ' + esc(S.employe(k.par).prenom) : ''}`, go: `#/c/${c.id}` })));
+    const m = monday(new Date()).getTime();
+    S.tousPointages().filter(p => p.corrige && p.debut >= m).forEach(p => { const c = byId(p.chantier_id); out.push({ ic: '⏱', bg: 'var(--orange-soft)', fg: 'var(--orange)', t: 'Heure corrigée', d: `${esc(S.employe(p.employe_id).prenom)} · ${JC[new Date(p.debut).getDay()].toLowerCase()}. ${new Date(p.debut).getDate()} · ${esc((p.raison_correction || '').toLowerCase())}`, go: c ? `#/c/${c.id}` : '#/heures' }); });
+    return out;
+  }
+  function vPJour() {
+    const now = new Date(); const T = today();
+    const cs = S.tousChantiers().filter(c => c.date === T);
+    const auTravail = new Set(S.tousPointages().filter(p => !p.fin).map(p => p.employe_id)).size;
+    const al = alertes();
+    const site = c => {
+      const ps = S.tousPointages(c.id); const open = ps.filter(p => !p.fin);
+      const st = open.length ? `<span class="st run">${dur(Math.max(...open.map(lenP))).toUpperCase()}</span>` : ps.length ? '<span class="st ok">TERMINÉ</span>' : '<span class="st wait">À VENIR</span>';
+      const ck = S.checklist(c.id); const ok = ck.filter(k => k.etat !== 'a_faire').length;
+      return `<button class="site" data-go="#/c/${c.id}"><div class="top"><span class="bar" style="background:${col(c.service)}"></span><div><div class="a">${esc(c.adresse)}</div><div class="d">${SERVICE[c.service]} · ${hm(c.heure_debut)} – ${hm(c.heure_fin)}${c.extreme_urgent ? ' · <span style="color:var(--red);font-weight:600">urgent</span>' : ''}</div></div>${st}</div>
+        <div class="meta"><span>${c.equipe.map(avOf).join('')}</span>${ck.length ? `<span>Checklist <b>${ok}/${ck.length}</b></span>` : ''}<span>Photos <b>${S.photos(c.id).length}</b></span><span>Notes <b>${S.notes(c.id).length}</b></span></div></button>`;
+    };
+    return `<div class="scr"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mono">${JC[now.getDay()].toLowerCase()}. ${now.getDate()}.${now.getMonth() + 1}</span><span class="pa">PATRON</span></div>
+      <div class="title">Bonjour ${esc(S.moi().prenom)}</div><div class="sub">${cs.length} chantier${cs.length > 1 ? 's' : ''} · ${auTravail} personne${auTravail > 1 ? 's' : ''} au travail</div>
+      ${al.length ? `<span class="mono sec">À regarder · ${al.length}</span><div class="card">${al.map(a => `<button class="alert" data-go="${a.go}"><span class="ic" style="background:${a.bg};color:${a.fg}">${a.ic}</span><div><b style="font-weight:600">${a.t}</b><div class="sub" style="font-size:12px">${a.d}</div></div><span class="btn2">Voir ›</span></button>`).join('')}</div>` : ''}
+      <span class="mono sec">Chantiers du jour</span>
+      ${cs.length ? `<div class="card">${cs.map(site).join('')}</div>` : '<div class="free">Pas de chantier aujourd\'hui.</div>'}
+      ${offline()}</div>${tabs('')}`;
+  }
+  let pFilt = 'tout';
+  function vPChantier(id) {
+    const c = S.chantier(id); if (!c) return vPJour();
+    const ps = S.tousPointages(id).sort((a, b) => a.debut - b.debut);
+    const ck = S.checklist(id); const ok = ck.filter(k => k.etat !== 'a_faire').length;
+    const na = ck.filter(k => k.etat === 'pas_concerne'), pb = ck.filter(k => k.etat === 'souci');
+    const phs = S.photos(id); const shown = pFilt === 'tout' ? phs : phs.filter(p => p.type === pFilt);
+    const ns = S.notes(id);
+    setTimeout(async () => { for (const p of shown) { const el = document.getElementById('g-' + p.id); if (el && !el.src) { try { const b = await S.photoBlob(p.id); if (b) el.src = URL.createObjectURL(b); } catch (e) {} } } }, 0);
+    return `<div class="scr"><a class="back" href="#/">‹ Aujourd'hui</a>
+      <div style="margin-top:6px">${svcTag(c)} ${urgTag(c)}</div>
+      <div class="title" style="font-size:24px">${esc(c.adresse)}</div><div class="sub">${JOURS[parseD(c.date).getDay()]} ${ddmm(c.date)} · prévu ${hm(c.heure_debut)} – ${hm(c.heure_fin)}</div>
+      <span class="mono sec">Heures pointées</span>
+      ${ps.length ? `<div class="card">${ps.map((p, i) => { const e = S.employe(p.employe_id); return `<div class="hr"><span class="av ${['', 'b', 'c'][i % 3]}" style="width:28px;height:28px;margin:0;border:0">${esc(e.initiales)}</span><div><div class="n">${esc(e.prenom)}</div><div class="d">${clock(p.debut)} – ${p.fin ? clock(p.fin) : 'en cours'}${p.corrige ? ` · <span style="color:var(--orange)">corrigée (avant ${p.debut_avant ? clock(p.debut_avant) : '?'} – ${p.fin_avant ? clock(p.fin_avant) : 'en cours'})</span>` : ''}</div></div><span class="v">${dur(lenP(p))}</span></div>`; }).join('')}</div>` : '<div class="free">Personne n\'a encore commencé.</div>'}
+      ${ck.length ? `<span class="mono sec">Checklist · ${ok} sur ${ck.length}${na.length ? ` · ${na.length} pas concerné` : ''}</span>
+      <div class="card">${pb.concat(na).map(k => `<div class="link"><span>${esc(k.libelle)} <span class="tag ${k.etat === 'souci' ? 't-rd' : ''}" style="${k.etat === 'souci' ? '' : 'background:var(--fill);color:var(--muted)'}">${k.etat === 'souci' ? 'SOUCI' : 'PAS CONCERNÉ'}</span></span><span class="sub">${k.par ? esc(S.employe(k.par).prenom) : ''}</span></div>`).join('')}<button class="link" data-go="#/c/${id}/checklist" style="width:100%"><span>Voir toute la checklist</span><span class="sub">›</span></button></div>` : ''}
+      <div class="segm" style="margin-top:16px">${[['tout', 'Tout · ' + phs.length], ['avant', 'Avant'], ['apres', 'Après'], ['probleme', 'Problème']].map(([k, t]) => `<button data-act="pfilt" data-v="${k}" class="${pFilt === k ? 'on' : ''}" style="font-size:13px">${t}</button>`).join('')}</div>
+      ${shown.length ? `<div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:8px">${shown.map(p => `<div><img id="g-${p.id}" alt=""><span>${{ avant: 'AV', apres: 'AP', probleme: '!' }[p.type]} ${clock(p.prise_le)}</span></div>`).join('')}</div>` : '<div class="free" style="margin-top:8px">Pas de photo.</div>'}
+      <span class="mono sec">Notes</span>
+      ${ns.length ? ns.map(n => `<div class="note"><div class="m"><b style="color:var(--ink)">${esc(S.employe(n.employe_id).prenom)}</b><span>${ddmm(S.iso(new Date(n.ecrite_le)))} · ${clock(n.ecrite_le)}</span></div>${esc(n.texte)}</div>`).join('') : '<div class="free">Pas de note.</div>'}
+      </div>`;
+  }
+  let hOff = 0;
+  function vPHeures() {
+    const m = S.addDays(monday(new Date()), hOff * 7); const fin = S.addDays(m, 7).getTime();
+    const ps = S.tousPointages().filter(p => p.debut >= m.getTime() && p.debut < fin);
+    const urgent = p => { const c = S.chantier(p.chantier_id); return c && c.extreme_urgent; };
+    let N = 0, U = 0; ps.forEach(p => urgent(p) ? (U += lenP(p)) : (N += lenP(p)));
+    const gens = S.membres().filter(e => ps.some(p => p.employe_id === e.id));
+    const corr = ps.filter(p => p.corrige);
+    return `<div class="scr"><span class="mono">Semaine ${weekNo(m)} · ${m.getDate()} – ${S.addDays(m, 6).getDate()} ${['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][S.addDays(m, 6).getMonth()]}</span>
+      <div class="wtop"><div class="title">Heures de l'équipe</div><div class="arrows"><button data-act="hwk" data-d="-1">‹</button><button data-act="hwk" data-d="1">›</button></div></div>
+      <div class="card" style="margin-top:12px"><div class="tot" style="margin-top:0;border-top:0"><div><span class="mono">Normales</span><b>${dur(N)}</b></div><div><span class="mono" style="color:var(--red)">Extrême urgent</span><b>${dur(U)}</b></div></div></div>
+      <span class="mono sec">Par personne</span>
+      ${gens.length ? `<div class="card">${gens.map((e, i) => { const mine = ps.filter(p => p.employe_id === e.id); const n = mine.filter(p => !urgent(p)).reduce((a, p) => a + lenP(p), 0); const u = mine.filter(urgent).reduce((a, p) => a + lenP(p), 0); const nc = new Set(mine.map(p => p.chantier_id)).size; const k = mine.filter(p => p.corrige).length;
+        return `<div class="hr"><span class="av ${['', 'b', 'c'][i % 3]}" style="width:30px;height:30px;margin:0;border:0">${esc(e.initiales)}</span><div><div class="n">${esc(e.prenom)}</div><div class="d">${nc} chantier${nc > 1 ? 's' : ''}${k ? ` · <span style="color:var(--orange)">${k} heure${k > 1 ? 's' : ''} corrigée${k > 1 ? 's' : ''}</span>` : ''}</div></div><span class="v">${dur(n)}${u ? `<small>+ ${dur(u)} URGENT</small>` : ''}</span></div>`; }).join('')}</div>` : '<div class="free">Pas d\'heures cette semaine.</div>'}
+      ${corr.length ? `<span class="mono sec">Heures corrigées · ${corr.length}</span><div class="card">${corr.map(p => { const c = S.chantier(p.chantier_id); return `<button class="hr" data-go="#/c/${p.chantier_id}" style="width:100%;text-align:left"><div><div class="n">${esc(S.employe(p.employe_id).prenom)} · ${JC[new Date(p.debut).getDay()].toLowerCase()}. ${new Date(p.debut).getDate()}</div><div class="d">${c ? esc(c.adresse) : ''} · ${esc(p.raison_correction || '')}<br>avant ${p.debut_avant ? clock(p.debut_avant) : '?'} – ${p.fin_avant ? clock(p.fin_avant) : 'en cours'} → ${clock(p.debut)} – ${p.fin ? clock(p.fin) : 'en cours'}</div></div><span class="v">${dur(lenP(p))}</span></button>`; }).join('')}</div>` : ''}
+      <div class="hint">Ici, seulement des heures. Le calcul en francs se fait à part.</div>
+      </div>${tabs('heures')}`;
+  }
+  function vEquipe() {
+    const ms = S.membres().filter(m => m.id !== S.moi().id);
+    const by = st => ms.filter(m => m.statut === st);
+    const row = (m, i, acts) => `<div class="mem"><span class="av ${['', 'b', 'c'][i % 3]}">${esc(m.initiales)}</span><div style="min-width:0"><div class="n">${esc(m.prenom)}</div><div class="d" style="overflow:hidden;text-overflow:ellipsis">${esc(m.email || '')}</div></div><div class="acc">${acts}</div></div>`;
+    const att = by('attente'), act = by('actif'), off = ms.filter(m => m.statut === 'desactive' || m.statut === 'refuse');
+    return `<div class="scr"><div class="title">Équipe</div><div class="sub">Envoie le lien de l'app : chacun crée son compte, tu acceptes.</div>
+      <div class="card" style="margin-top:12px"><button class="link" data-act="share" style="width:100%"><span>Lien de l'app</span><span style="color:var(--green-ink);font-weight:600">Partager</span></button></div>
+      ${att.length ? `<span class="mono sec">En attente · ${att.length}</span><div class="card">${att.map((m, i) => row(m, i, `<button class="n2" data-act="statut" data-id="${m.id}" data-v="refuse">Refuser</button><button class="y" data-act="statut" data-id="${m.id}" data-v="actif">Accepter</button>`)).join('')}</div>` : ''}
+      <span class="mono sec">Actifs · ${act.length}</span>
+      ${act.length ? `<div class="card">${act.map((m, i) => row(m, i, `<button class="n2" data-act="statut" data-id="${m.id}" data-v="desactive">Désactiver</button>`)).join('')}</div>` : '<div class="free">Personne pour l\'instant.</div>'}
+      ${off.length ? `<span class="mono sec">Accès coupé · ${off.length}</span><div class="card">${off.map((m, i) => row(m, i, `<button class="n2" data-act="statut" data-id="${m.id}" data-v="actif">Réactiver</button>`)).join('')}</div>` : ''}
+      <span class="mono sec">Mon compte</span>
+      <div class="card"><div class="li">Envoyé au serveur<span class="v">${S.attente() ? `${S.attente()} en attente` : (S.synchro() ? 'à jour · ' + clock(S.synchro()) : '…')}</span></div><button class="li" data-go="#/installer">Aide à l'installation<span class="v">›</span></button><button class="li" data-act="logout" style="color:var(--red);justify-content:center;font-weight:600">Se déconnecter</button></div>
+      </div>${tabs('equipe')}`;
+  }
+
   // ---------- CONNEXION ----------
   function vLogin(err) {
     return `<div class="scr login"><div class="ill" style="width:64px;height:64px;border-radius:16px;background:var(--green);color:#fff;font-weight:800;font-size:30px;display:grid;place-items:center">M</div>
@@ -350,21 +439,39 @@
       <form id="lg" style="margin-top:18px"><input type="email" id="le" autocomplete="username" placeholder="E-mail" required>
       <input type="password" id="lp" autocomplete="current-password" placeholder="Mot de passe" required>
       ${err ? `<div class="dont" style="margin-top:10px">${esc(err)}</div>` : ''}
-      <button class="btn pri" style="margin-top:14px" type="submit">Se connecter</button></form></div>`;
+      <button class="btn pri" style="margin-top:14px" type="submit">Se connecter</button></form>
+      <div class="sub" style="text-align:center;margin-top:18px">Nouveau dans l'équipe ?</div>
+      <button class="btn sec2" style="margin-top:8px" data-act="go" data-to="#/inscription">Créer mon compte</button></div>`;
+  }
+  function vInscription(err) {
+    return `<div class="scr login"><a class="back" href="#/">‹ Se connecter</a>
+      <div class="title" style="margin-top:10px">Créer mon compte</div><div class="sub">Le patron reçoit ta demande et l'accepte. Ensuite tu vois tes chantiers.</div>
+      <form id="ins" style="margin-top:18px"><input id="ip" autocomplete="given-name" placeholder="Prénom" required>
+      <input type="email" id="ie" autocomplete="username" placeholder="E-mail" required>
+      <input type="password" id="iw" autocomplete="new-password" placeholder="Mot de passe (8 caractères minimum)" minlength="8" required>
+      ${err ? `<div class="dont" style="margin-top:10px">${esc(err)}</div>` : ''}
+      <button class="btn pri" style="margin-top:14px" type="submit">Envoyer ma demande</button></form></div>`;
   }
   function vPasActive() {
-    return `<div class="scr login"><div class="title">Compte pas encore activé</div><div class="sub" style="margin-top:6px">Tu es bien connecté (${esc(S.email())}), mais le patron doit encore t'ajouter à l'équipe.</div>
+    const st = S.statut && S.statut();
+    const coupe = st === 'desactive' || st === 'refuse';
+    return `<div class="scr login"><div class="ill" style="width:56px;height:56px;border-radius:50%;background:${coupe ? 'var(--red-soft)' : 'var(--green-soft)'};color:${coupe ? 'var(--red)' : 'var(--green-ink)'};display:grid;place-items:center;font-size:24px">${coupe ? '×' : '⏳'}</div>
+      <div class="title" style="margin-top:14px">${coupe ? 'Accès coupé' : 'Demande envoyée'}</div><div class="sub" style="margin-top:6px">${coupe ? 'Ton accès à l\'app d\'équipe a été coupé par le patron.' : `Le patron doit accepter ton compte (${esc(S.email())}). Reviens ici ensuite : tes chantiers apparaîtront.`}</div>
       <button class="btn sec2" style="margin-top:18px" data-act="resync">Réessayer</button><button class="btn sec2" style="margin-top:8px;color:var(--red)" data-act="logout">Se déconnecter</button></div>`;
   }
 
   // ---------- ROUTAGE ----------
   async function render() {
     clearInterval(timer);
-    if (S.needsLogin && S.needsLogin()) { $app.innerHTML = vLogin(); return; }
+    if (S.needsLogin && S.needsLogin()) { $app.innerHTML = location.hash === '#/inscription' ? vInscription() : vLogin(); return; }
     if (S.enregistre && S.synchro() && !S.enregistre()) { $app.innerHTML = vPasActive(); return; }
     const h = location.hash.replace(/^#\/?/, '');
     const p = h.split('/');
     let html;
+    if (patron() && !(p[0] === 'c' && p[2]) && ['', 'heures', 'equipe', 'c', 'moi', 'notifs'].includes(p[0])) {
+      $app.innerHTML = p[0] === 'heures' ? vPHeures() : p[0] === 'equipe' ? vEquipe() : p[0] === 'c' ? vPChantier(p[1]) : vPJour();
+      return;
+    }
     if (p[0] === 'semaine') html = vSemaine();
     else if (p[0] === 'heures') html = vHeures();
     else if (p[0] === 'moi') html = vMoi();
@@ -412,9 +519,21 @@
     else if (a === 'notifs') toast(S.mode === 'demo' ? 'Les notifications marcheront une fois l\'app branchée au serveur.' : 'Demande envoyée');
     else if (a === 'logout') { if (confirm('Se déconnecter ? Les photos et heures pas encore envoyées seront perdues.' + (S.attente && S.attente() ? ` (${S.attente()} en attente)` : ''))) { S.logout(); location.hash = '#/'; render(); } }
     else if (a === 'resync') { await S.sync(); render(); }
+    else if (a === 'pfilt') { pFilt = b.dataset.v; render(); }
+    else if (a === 'hwk') { hOff += Number(b.dataset.d); render(); }
+    else if (a === 'statut') { const m = S.membres().find(x => x.id === b.dataset.id); const v = b.dataset.v;
+      const q = { actif: `Accepter ${m.prenom} dans l'équipe ?`, refuse: `Refuser la demande de ${m.prenom} ?`, desactive: `Couper l'accès de ${m.prenom} ? Il ne verra plus rien.` }[v];
+      if (v === 'actif' && m.statut === 'attente' ? true : confirm(q)) { S.setStatut(m.id, v); render(); toast(v === 'actif' ? `${m.prenom} fait partie de l'équipe` : 'C\'est fait'); } }
+    else if (a === 'share') { const url = location.origin + location.pathname; if (navigator.share) navigator.share({ title: 'Malo · équipe', text: 'Voici l\'app de l\'équipe Malo Nettoyage : ouvre le lien dans Safari et crée ton compte.', url }).catch(() => {}); else { navigator.clipboard.writeText(url); toast('Lien copié'); } }
     else if (a === 'reset') { if (confirm('Effacer la démo et recommencer avec les chantiers fictifs ?')) { await S.reset(); openRooms = {}; lastThumb = null; location.hash = '#/'; render(); } }
   });
   document.addEventListener('submit', async e => {
+    if (e.target.id === 'ins') {
+      e.preventDefault(); const f = e.target; const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Envoi…';
+      try { await S.inscrire(f.querySelector('#ip').value.trim(), f.querySelector('#ie').value.trim(), f.querySelector('#iw').value); location.hash = '#/'; render(); }
+      catch (err) { $app.innerHTML = vInscription(navigator.onLine ? err.message : 'Pas de réseau. Réessaie quand tu as du réseau.'); }
+      return;
+    }
     if (e.target.id !== 'lg') return; e.preventDefault();
     const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Connexion…';
     try { await S.login(e.target.querySelector('#le').value.trim(), e.target.querySelector('#lp').value); location.hash = '#/'; render(); }

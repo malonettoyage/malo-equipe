@@ -54,11 +54,12 @@
   // ---------- lecture depuis le serveur ----------
   async function pull() {
     const depuis = demo.iso(demo.addDays(new Date(), -14));
-    const [emp, ch, ck, pt, ph, nt] = await Promise.all([
-      rest('employes?select=id,prenom,initiales,role&actif=eq.true'),
+    const emp = await rest('employes?select=id,prenom,initiales,role,actif,statut,email&order=prenom');
+    const patron = emp.some(e => e.id === auth.user && e.role === 'patron' && e.actif);
+    const [ch, ck, pt, ph, nt] = await Promise.all([
       rest(`chantiers?select=id,service,titre,adresse,npa_ville,precision_adresse,date,heure_debut,heure_fin,extreme_urgent,a_ne_pas_faire,acces,contact_nom,contact_tel,options,repetition,deplace_depuis,annule,affectations(employe_id)&date=gte.${depuis}&order=date,heure_debut`),
       rest('checklist?select=*&order=ordre'),
-      rest(`pointages?select=*&employe_id=eq.${auth.user}`),
+      rest(patron ? `pointages?select=*&debut=gte.${depuis}` : `pointages?select=*&employe_id=eq.${auth.user}`),
       rest('photos?select=*'),
       rest('notes?select=*'),
     ]);
@@ -79,6 +80,7 @@
   async function pushOne(o) {
     if (o.kind === 'checklist') return rest(`checklist?id=eq.${o.id}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'pointage') return rest('pointages', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify(o.data) });
+    if (o.kind === 'employe') return rest(`employes?id=eq.${o.id}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'note') return rest('notes', { method: 'POST', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'photo') {
       const blob = await idbGet(o.id);
@@ -127,15 +129,29 @@
     iso: demo.iso, addDays: demo.addDays,
     needsLogin() { return !auth; },
     async login(email, pw) { await authCall('password', { email, password: pw }); await pull(); },
+    async inscrire(prenom, email, pw) {
+      const r = await fetch(`${URL0}/auth/v1/signup`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pw, data: { prenom } }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(/already/i.test(j.msg || j.error_description || '') ? 'Cette adresse a déjà un compte. Connecte-toi.' : (/password/i.test(j.msg || '') ? 'Mot de passe trop court (8 caractères minimum).' : (j.msg || j.error_description || 'Inscription impossible')));
+      if (!j.access_token) throw new Error('Compte créé. Ouvre le mail de confirmation, puis connecte-toi.');
+      auth = { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in - 60) * 1000, user: j.user.id, email: j.user.email };
+      saveAuth(); await pull();
+    },
+    estPatron() { const m = db.employes.find(e => e.id === auth.user); return !!(m && m.role === 'patron' && m.actif); },
+    membres() { return db.employes; },
+    tousChantiers() { return db.chantiers.filter(c => !c.annule).sort((a, b) => (a.date + a.heure_debut).localeCompare(b.date + b.heure_debut)); },
+    tousPointages(cid) { return db.pointages.filter(p => !cid || p.chantier_id === cid); },
+    setStatut(id, statut) { const m = db.employes.find(e => e.id === id); if (!m) return; m.statut = statut; m.actif = statut === 'actif'; saveData(); queue('employe', id, { statut, actif: m.actif }); },
     logout() { logoutLocal(); },
-    enregistre() { return db.employes.some(e => e.id === (auth && auth.user)); },
+    enregistre() { const m = db.employes.find(e => e.id === (auth && auth.user)); return !!(m && m.actif); },
+    statut() { const m = db.employes.find(e => e.id === (auth && auth.user)); return m ? m.statut : null; },
     email() { return auth && auth.email; },
     synchro() { return db.synchro; },
     attente() { return outbox.length; },
     sync,
     moi() { return db.employes.find(e => e.id === auth.user) || { id: auth.user, prenom: '', initiales: '?', role: 'equipe' }; },
     employe(id) { return db.employes.find(e => e.id === id) || { prenom: '?', initiales: '?' }; },
-    chantiers() { return db.chantiers.filter(c => !c.annule && c.equipe.includes(auth.user)).sort((a, b) => (a.date + a.heure_debut).localeCompare(b.date + b.heure_debut)); },
+    chantiers() { if (this.estPatron()) return this.tousChantiers(); return db.chantiers.filter(c => !c.annule && c.equipe.includes(auth.user)).sort((a, b) => (a.date + a.heure_debut).localeCompare(b.date + b.heure_debut)); },
     chantier(id) { return db.chantiers.find(c => c.id === id); },
     checklist(cid) { return db.checklist.filter(k => k.chantier_id === cid).sort((a, b) => a.ordre - b.ordre); },
     setPoint(id, etat) {

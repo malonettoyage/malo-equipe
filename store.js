@@ -74,10 +74,36 @@
 
   load();
 
+  // Démo de l'espace patron : ouvrir l'app avec ?demo&patron
+  const PATRON = /[?&]patron\b/.test(location.search);
+  if (PATRON && !db.patronDemo) {
+    const T = iso(new Date()); const h = (H, M) => { const d = new Date(); d.setHours(H, M, 0, 0); return d.getTime(); };
+    db.employes.forEach(e => { e.statut = 'actif'; e.actif = true; e.email = e.id.slice(2) + '@exemple.ch'; });
+    db.employes.push({ id: 'u-patron', prenom: 'Reger', initiales: 'R', role: 'patron', statut: 'actif', actif: true, email: 'patron@exemple.ch' },
+                     { id: 'u-nina', prenom: 'Nina', initiales: 'N', role: 'equipe', statut: 'attente', actif: false, email: 'nina@exemple.ch' });
+    const c0 = db.chantiers.find(c => c.date === T);
+    if (c0) {
+      db.pointages.push({ id: 'p-' + uid(), chantier_id: c0.id, employe_id: 'u-luca', debut: h(8, 2), fin: null, corrige: false },
+                        { id: 'p-' + uid(), chantier_id: c0.id, employe_id: 'u-marco', debut: h(7, 45), fin: null, corrige: true, raison_correction: "Oublié d'appuyer", debut_avant: h(9, 10), fin_avant: null });
+      const ks = db.checklist.filter(k => k.chantier_id === c0.id);
+      ks.slice(0, 5).forEach(k => { k.etat = 'fait'; k.par = 'u-luca'; });
+      if (ks[5]) { ks[5].etat = 'souci'; ks[5].par = 'u-marco'; }
+      if (ks[6]) { ks[6].etat = 'pas_concerne'; ks[6].par = 'u-luca'; }
+      db.notes.push({ id: 'n-' + uid(), chantier_id: c0.id, employe_id: 'u-marco', texte: 'Tache sur la moquette de la chambre, ne part pas.', ecrite_le: h(9, 30) });
+    }
+    db.patronDemo = true; save();
+  }
+
   window.Store = {
     mode: 'demo',
     iso, addDays,
-    moi() { return db.employes.find(e => e.id === db.moi); },
+    moi() { return db.employes.find(e => e.id === (PATRON ? 'u-patron' : db.moi)); },
+    estPatron() { return PATRON; },
+    membres() { return db.employes; },
+    tousChantiers() { return db.chantiers.filter(c => !c.annule).sort((a, b) => (a.date + a.heure_debut).localeCompare(b.date + b.heure_debut)); },
+    tousPointages(cid) { return db.pointages.filter(p => !cid || p.chantier_id === cid); },
+    setStatut(id, statut) { const m = db.employes.find(e => e.id === id); if (m) { m.statut = statut; m.actif = statut === 'actif'; save(); } },
+    attente() { return 0; }, synchro() { return Date.now(); },
     employe(id) { return db.employes.find(e => e.id === id); },
     chantiers() { return db.chantiers.filter(c => !c.annule && c.equipe.includes(db.moi)).sort((a, b) => (a.date + a.heure_debut).localeCompare(b.date + b.heure_debut)); },
     chantier(id) { return db.chantiers.find(c => c.id === id); },
