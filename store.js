@@ -1,3 +1,27 @@
+// Stockage du téléphone. Certains navigateurs le bloquent (cookies bloqués, navigation privée) :
+// dans ce cas l'app marche quand même, en gardant tout en mémoire tant que la page est ouverte.
+window.MaloLS = (function () {
+  try { const k = '__malo_test'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; }
+  catch (e) {
+    window.MALO_SANS_STOCKAGE = true; const m = {};
+    return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } };
+  }
+})();
+// Photos (IndexedDB), avec la même roue de secours en mémoire.
+window.MaloIDB = function (nom) {
+  const mem = new Map(); let base = null;
+  const open = () => base || (base = new Promise((ok, ko) => {
+    try { const r = indexedDB.open(nom, 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }
+    catch (e) { ko(e); }
+  }).catch(() => null));
+  const tx = (mode, fn) => open().then(d => d ? new Promise((ok, ko) => { const t = d.transaction('p', mode); const r = fn(t.objectStore('p')); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error); }) : undefined);
+  return {
+    put: (k, v) => { mem.set(k, v); return tx('readwrite', s => s.put(v, k)).catch(() => {}); },
+    get: k => mem.has(k) ? Promise.resolve(mem.get(k)) : tx('readonly', s => s.get(k)).catch(() => undefined),
+    clear: () => { mem.clear(); return tx('readwrite', s => s.clear()).catch(() => {}); },
+  };
+};
+
 // Données de l'app. Ici : MODE DÉMO, clients fictifs gardés sur le téléphone.
 // Plus tard, la même interface sera branchée sur Supabase (Zurich).
 // Aucune donnée de prix, facture, acompte, IBAN ou salaire n'existe ici.
@@ -55,22 +79,14 @@
 
   let db = null;
   function load() {
-    try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
+    try { db = JSON.parse(MaloLS.getItem(KEY)); } catch (e) { db = null; }
     if (!db) { db = seed(); save(); }
   }
-  function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+  function save() { MaloLS.setItem(KEY, JSON.stringify(db)); }
 
   // Photos : stockées dans IndexedDB (trop lourdes pour localStorage)
-  function idb() {
-    return new Promise((ok, ko) => {
-      const r = indexedDB.open('malo-equipe-photos', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('p');
-      r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
-    });
-  }
-  async function idbPut(k, v) { const d = await idb(); return new Promise((ok, ko) => { const t = d.transaction('p', 'readwrite'); t.objectStore('p').put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); }); }
-  async function idbGet(k) { const d = await idb(); return new Promise((ok, ko) => { const r = d.transaction('p').objectStore('p').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
-  async function idbClear() { const d = await idb(); return new Promise(ok => { const t = d.transaction('p', 'readwrite'); t.objectStore('p').clear(); t.oncomplete = ok; }); }
+  const P = window.MaloIDB('malo-equipe-photos');
+  const idbPut = P.put, idbGet = P.get, idbClear = P.clear;
 
   load();
 
@@ -139,6 +155,6 @@
       return out.map(n => Object.assign(n, { lu: db.lu.includes(n.id) }));
     },
     toutLu() { db.lu = this.notifications().map(n => n.id); save(); },
-    async reset() { localStorage.removeItem(KEY); await idbClear(); load(); },
+    async reset() { MaloLS.removeItem(KEY); await idbClear(); load(); },
   };
 })();

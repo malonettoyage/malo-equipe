@@ -23,7 +23,7 @@
     var a = document.getElementById('app');
     if (a && a.innerHTML.trim()) return;
     a.innerHTML = '<div style="padding:60px 24px;font:15px -apple-system,sans-serif;color:#1c2420"><b style="font-size:20px">L\'app ne s\'ouvre pas</b>'
-      + '<p>Mets à jour l\'iPhone (Réglages › Général › Mise à jour) puis réessaie dans Safari.</p>'
+      + '<p>Touche Réessayer. Si ça ne marche toujours pas, fais une capture de cet écran et envoie-la au patron.</p>'
       + '<button onclick="location.reload()" style="padding:12px 18px;border-radius:12px;border:0;background:#2d5a43;color:#fff;font-size:15px">Réessayer</button>'
       + '<p style="color:#8a948e;font-size:12px;margin-top:24px">Pour Malo : ' + (errs.join(' | ') || 'rien affiché') + ' · ' + navigator.userAgent + '</p></div>';
   }

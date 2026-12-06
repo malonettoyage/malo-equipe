@@ -13,12 +13,12 @@
   const isoT = v => v ? new Date(v).toISOString() : null;
   const uuid = () => crypto.randomUUID();
 
-  let auth = JSON.parse(localStorage.getItem(LS_AUTH) || 'null');
-  let db = JSON.parse(localStorage.getItem(LS_DATA) || 'null') || { employes: [], chantiers: [], checklist: [], pointages: [], photos: [], notes: [], lu: [], prefs: { nouveau: true, change: true, veille: true, note: false }, synchro: null };
-  let outbox = JSON.parse(localStorage.getItem(LS_OUT) || '[]');
-  const saveAuth = () => localStorage.setItem(LS_AUTH, JSON.stringify(auth));
-  const saveData = () => localStorage.setItem(LS_DATA, JSON.stringify(db));
-  const saveOut = () => localStorage.setItem(LS_OUT, JSON.stringify(outbox));
+  let auth = JSON.parse(MaloLS.getItem(LS_AUTH) || 'null');
+  let db = JSON.parse(MaloLS.getItem(LS_DATA) || 'null') || { employes: [], chantiers: [], checklist: [], pointages: [], photos: [], notes: [], lu: [], prefs: { nouveau: true, change: true, veille: true, note: false }, synchro: null };
+  let outbox = JSON.parse(MaloLS.getItem(LS_OUT) || '[]');
+  const saveAuth = () => MaloLS.setItem(LS_AUTH, JSON.stringify(auth));
+  const saveData = () => MaloLS.setItem(LS_DATA, JSON.stringify(db));
+  const saveOut = () => MaloLS.setItem(LS_OUT, JSON.stringify(outbox));
   const changed = () => window.dispatchEvent(new Event('store-change'));
 
   // ---------- connexion ----------
@@ -47,7 +47,7 @@
   }
   const rest = (path, opt) => api(`/rest/v1/${path}`, opt);
   function logoutLocal() {
-    auth = null; localStorage.removeItem(LS_AUTH); localStorage.removeItem(LS_DATA); localStorage.removeItem(LS_OUT);
+    auth = null; MaloLS.removeItem(LS_AUTH); MaloLS.removeItem(LS_DATA); MaloLS.removeItem(LS_OUT);
     db = { employes: [], chantiers: [], checklist: [], pointages: [], photos: [], notes: [], lu: [], prefs: db.prefs, synchro: null }; outbox = [];
   }
 
@@ -120,9 +120,7 @@
   }
 
   // ---------- photos sur le téléphone ----------
-  function idb() { return new Promise((ok, ko) => { const r = indexedDB.open('malo-equipe-photos-serveur', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
-  async function idbPut(k, v) { const d = await idb(); return new Promise((ok, ko) => { const t = d.transaction('p', 'readwrite'); t.objectStore('p').put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); }); }
-  async function idbGet(k) { const d = await idb(); return new Promise((ok, ko) => { const r = d.transaction('p').objectStore('p').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
+  const P = window.MaloIDB('malo-equipe-photos-serveur'); const idbPut = P.put, idbGet = P.get;
 
   window.Store = {
     mode: 'serveur',

@@ -317,12 +317,12 @@
     const ios = /iphone|ipad/i.test(navigator.userAgent);
     return `<div class="scr" style="padding-bottom:150px"><a class="back" href="#/moi">‹ Moi</a><div class="title">Installer l'app</div>
       <div class="sub">Une seule fois, 2 minutes. Sans ça, l'iPhone n'envoie pas les notifications.</div>
-      <span class="mono sec">${ios ? 'Dans Safari' : 'Sur iPhone, dans Safari'}</span>
-      <div class="card"><div class="step"><span class="num">1</span><div>Touche <b>Partager</b> en bas de l'écran</div></div>
+      <span class="mono sec">${ios ? 'Sur iPhone' : 'Sur iPhone'}</span>
+      <div class="card"><div class="step"><span class="num">1</span><div>Touche <b>Partager</b> (le carré avec la flèche), dans la barre du navigateur ou dans son menu</div></div>
       <div class="step"><span class="num">2</span><div>Choisis <b>Sur l'écran d'accueil</b></div></div>
       <div class="step"><span class="num">3</span><div>Touche <b>Ajouter</b>, puis ouvre <b>Malo</b> depuis l'écran d'accueil</div></div>
       <div class="step"><span class="num">4</span><div>Dans l'app, touche <b>Activer les notifications</b> et réponds <b>Autoriser</b></div></div></div>
-      <div class="hint">Il faut iOS 16.4 ou plus récent. Sur Android, Chrome propose l'installation tout seul.</div></div>
+      <div class="hint">Il faut iOS 16.4 ou plus récent. Sur Android, le navigateur propose « Installer l'app » dans son menu.</div></div>
       <div class="foot"><button class="btn pri" data-act="notifs">${I.bell}Activer les notifications</button></div>`;
   }
 
@@ -435,7 +435,7 @@
   // ---------- CONNEXION ----------
   function vLogin(err) {
     return `<div class="scr login"><div class="ill" style="width:64px;height:64px;border-radius:16px;background:var(--green);color:#fff;font-weight:800;font-size:30px;display:grid;place-items:center">M</div>
-      <div class="title" style="margin-top:18px">Malo · équipe</div><div class="sub">Connecte-toi, ou crée ton compte si tu es nouveau.</div>
+      <div class="title" style="margin-top:18px">Malo · équipe</div><div class="sub">Connecte-toi, ou crée ton compte si tu es nouveau.</div>${window.MALO_SANS_STOCKAGE ? '<div class="hint" style="margin-top:12px">Ton navigateur bloque l\'enregistrement sur le téléphone : l\'app marche, mais il faudra te reconnecter à chaque ouverture. Pour l\'éviter, autorise les cookies pour ce site dans les réglages du navigateur.</div>' : ''}
       <form id="lg" style="margin-top:18px"><input type="email" id="le" autocomplete="username" placeholder="E-mail" required>
       <input type="password" id="lp" autocomplete="current-password" placeholder="Mot de passe" required>
       ${err ? `<div class="dont" style="margin-top:10px">${esc(err)}</div>` : ''}
@@ -524,7 +524,7 @@
     else if (a === 'statut') { const m = S.membres().find(x => x.id === b.dataset.id); const v = b.dataset.v;
       const q = { actif: `Accepter ${m.prenom} dans l'équipe ?`, refuse: `Refuser la demande de ${m.prenom} ?`, desactive: `Couper l'accès de ${m.prenom} ? Il ne verra plus rien.` }[v];
       if (v === 'actif' && m.statut === 'attente' ? true : confirm(q)) { S.setStatut(m.id, v); render(); toast(v === 'actif' ? `${m.prenom} fait partie de l'équipe` : 'C\'est fait'); } }
-    else if (a === 'share') { const url = location.origin + location.pathname; if (navigator.share) navigator.share({ title: 'Malo · équipe', text: 'Voici l\'app de l\'équipe Malo Nettoyage : ouvre le lien dans Safari et crée ton compte.', url }).catch(() => {}); else { navigator.clipboard.writeText(url); toast('Lien copié'); } }
+    else if (a === 'share') { const url = location.origin + location.pathname; if (navigator.share) navigator.share({ title: 'Malo · équipe', text: 'Voici l\'app de l\'équipe Malo Nettoyage : ouvre le lien et crée ton compte.', url }).catch(() => {}); else { navigator.clipboard.writeText(url); toast('Lien copié'); } }
     else if (a === 'reset') { if (confirm('Effacer la démo et recommencer avec les chantiers fictifs ?')) { await S.reset(); openRooms = {}; lastThumb = null; location.hash = '#/'; render(); } }
   });
   document.addEventListener('submit', async e => {
@@ -542,6 +542,6 @@
   document.addEventListener('change', e => { const i = e.target; if (i.dataset && i.dataset.act === 'shoot' && i.files[0]) shoot(i.dataset.id, i.files[0]).catch(() => toast('La photo n\'a pas pu être gardée')); });
 
   if (S.mode === 'demo') { const d = document.createElement('div'); d.className = 'demo'; d.textContent = 'DÉMO · CLIENTS FICTIFS'; document.body.appendChild(d); }
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
   render();
 })();
