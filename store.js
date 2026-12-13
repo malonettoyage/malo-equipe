@@ -190,6 +190,12 @@ window.MaloIDB = function (nom) {
       save(); return id;
     },
     setEquipe(cid, ids) { const c = db.chantiers.find(x => x.id === cid); if (c) c.equipe = ids.slice(); save(); },
+    async supprimerMembre(id) {
+      db.employes = db.employes.filter(e => e.id !== id);
+      ['pointages', 'photos', 'notes'].forEach(t => { db[t] = db[t].filter(x => x.employe_id !== id); });
+      db.chantiers.forEach(c => { if (c.equipe) c.equipe = c.equipe.filter(x => x !== id); });
+      db.checklist.forEach(k => { if (k.par === id) k.par = null; }); save();
+    },
     supprimerChantier(cid) {
       db.chantiers = db.chantiers.filter(x => x.id !== cid);
       ['checklist', 'pointages', 'photos', 'notes'].forEach(k => { db[k] = db[k].filter(x => x.chantier_id !== cid); }); save();

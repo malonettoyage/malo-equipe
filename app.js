@@ -717,8 +717,8 @@
       ${att.length ? `<div class="lab nb">Attend ton accord · ${att.length}</div>${att.map(m => `<div class="req"><div class="who">${av(m.id)}<div><b>${esc(m.prenom)}</b><span>${esc(m.email || '')}</span></div></div>
         <div class="row2"><button class="btn white" data-act="statut" data-id="${m.id}" data-v="refuse">Refuser</button><button class="btn" data-act="statut" data-id="${m.id}" data-v="actif">Accepter</button></div></div>`).join('')}` : ''}
       <div class="lab">Membres · ${act.length}</div>
-      ${act.length ? `<div class="list">${act.map(m => `<div class="it" style="padding:6px 0">${av(m.id)}<button class="mid" data-go="#/membre/${m.id}" style="min-height:56px;text-align:left"><div class="t">${esc(m.prenom)}</div></button><button class="linkr" data-act="statut" data-id="${m.id}" data-v="desactive">Désactiver</button></div>`).join('')}</div>` : '<div class="free">Personne pour l\'instant. Touche « Inviter quelqu\'un ».</div>'}
-      ${off.length ? `<div class="lab">Accès coupé · ${off.length}</div><div class="list">${off.map(m => `<div class="it" style="padding:6px 0">${av(m.id)}<div class="mid"><div class="t muted">${esc(m.prenom)}</div></div><button class="linkr" style="color:var(--green)" data-act="statut" data-id="${m.id}" data-v="actif">Réactiver</button></div>`).join('')}</div>` : ''}
+      ${act.length ? `<div class="list">${act.map(m => `<div class="it" style="padding:6px 0">${av(m.id)}<button class="mid" data-go="#/membre/${m.id}" style="min-height:56px;text-align:left"><div class="t">${esc(m.prenom)}</div></button><button class="linkr" data-act="statut" data-id="${m.id}" data-v="desactive">Désactiver</button><button class="linkr" style="color:var(--red)" data-act="delmembre" data-id="${m.id}">Supprimer</button></div>`).join('')}</div>` : '<div class="free">Personne pour l\'instant. Touche « Inviter quelqu\'un ».</div>'}
+      ${off.length ? `<div class="lab">Accès coupé · ${off.length}</div><div class="list">${off.map(m => `<div class="it" style="padding:6px 0">${av(m.id)}<div class="mid"><div class="t muted">${esc(m.prenom)}</div></div><button class="linkr" style="color:var(--green)" data-act="statut" data-id="${m.id}" data-v="actif">Réactiver</button><button class="linkr" style="color:var(--red)" data-act="delmembre" data-id="${m.id}">Supprimer</button></div>`).join('')}</div>` : ''}
       <div class="lab">Réglages</div>
       <div><button class="li" data-go="#/services"><span style="display:flex;align-items:center"><span class="dots3">${ss.slice(0, 3).map(s => `<i style="background:${esc(s.couleur)}"></i>`).join('')}</span>Mes services</span><span class="v">${ss.length} <span style="vertical-align:-4px">${I.chev.replace('<svg', '<svg width="18" height="18"')}</span></span></button>
       ${envoiLi()}<button class="li" data-go="#/installer"><span>Aide à l'installation</span><span class="v">${I.chev.replace('<svg', '<svg width="18" height="18"')}</span></button>
@@ -752,6 +752,7 @@
           ${cn.map(n => `<div class="quote">« ${esc(n.texte)} »</div>`).join('')}
           ${nph || sc || ck.length ? `<div class="d2">${nph ? `<span>${nph} photo${nph > 1 ? 's' : ''}</span>` : ''}${sc ? `<b class="red">${sc} souci${sc > 1 ? 's' : ''}</b>` : ''}${ck.length ? `<span>checklist ${ok}/${ck.length}</span>` : ''}</div>` : ''}</div>
           <div class="r"><b>${dur(t)}</b></div></button>`; }).join('')}</div>` : '<div class="free">Pas de chantier sur cette période.</div>'}
+      ${e.role !== 'patron' && e.id !== S.moi().id ? `<button class="txtbtn red" style="margin-top:26px" data-act="delmembre" data-id="${id}">Supprimer ${esc(e.prenom)} de l'équipe</button>` : ''}
       </div>${tabs('equipe')}`;
   }
 
@@ -877,6 +878,10 @@
     else if (a === 'fservices') { draft = readForm(id || null); draft.id = id || null; location.hash = '#/services'; }
     else if (a === 'fcancel') { const v = readForm(id); const c = id ? S.chantier(id) : null; const sale = c ? (v.adresse !== c.adresse || v.date !== c.date || v.heure_debut !== hhmm(c.heure_debut) || v.heure_fin !== hhmm(c.heure_fin)) : (v.adresse || v.a_ne_pas_faire.length || v.consignes || v.equipe.length);
       if (sale && !(await ask('Quitter sans enregistrer ?', 'Ce que tu as écrit sera perdu.', 'Quitter', { non: 'Continuer', danger: true }))) return; draft = null; retour(id ? '#/c/' + id : '#/'); }
+    else if (a === 'delmembre') { const m = S.employe(id);
+      if (!(await ask(`Supprimer ${m.prenom} ?`, `${esc(m.prenom)} disparaît de l'app pour de bon : son compte, <b>ses heures, ses photos et ses notes</b> sont effacés. On ne peut pas revenir en arrière.<br><br>Pour juste couper l'accès, utilise plutôt « Désactiver ».`, 'Supprimer définitivement', { danger: true, non: 'Garder' }))) return;
+      try { await S.supprimerMembre(id); if (/^#\/membre\//.test(location.hash)) location.hash = '#/equipe'; else render(); toast(`${m.prenom} est supprimé`); }
+      catch (er) { toast(/réseau/.test(er.message) ? er.message : /supprimer_membre|PGRST202|404/.test(er.message) ? 'Il manque le réglage SQL 6 dans Supabase.' : "La suppression n'a pas marché. Réessaie.", false); } }
     else if (a === 'statut') { const m = S.membres().find(x => x.id === id); const v = b.dataset.v;
       if (v === 'desactive' && !(await ask(`Couper l'accès de ${m.prenom} ?`, `${esc(m.prenom)} ne verra plus rien dans l'app. Tu pourras le réactiver plus tard.`, 'Désactiver', { danger: true }))) return;
       if (v === 'refuse' && !(await ask(`Refuser ${m.prenom} ?`, 'Sa demande est refusée : pas d\'accès à l\'app.', 'Refuser', { danger: true }))) return;

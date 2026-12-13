@@ -262,6 +262,16 @@
       saveData(); return id;
     },
     setEquipe(cid, ids) { const c = db.chantiers.find(x => x.id === cid); if (c) c.equipe = ids.slice(); saveData(); queue('equipe', cid, ids.slice()); },
+    async supprimerMembre(id) {
+      if (!navigator.onLine) throw new Error('Il faut du réseau pour supprimer un membre.');
+      const chemins = await rest('rpc/supprimer_membre', { method: 'POST', headers: JSONH, body: JSON.stringify({ uid: id }) });
+      if (Array.isArray(chemins) && chemins.length) await api('/storage/v1/object/photos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: chemins }) }).catch(() => {});
+      db.employes = db.employes.filter(e => e.id !== id);
+      ['pointages', 'photos', 'notes'].forEach(t => { db[t] = db[t].filter(x => x.employe_id !== id); });
+      db.chantiers.forEach(c => { if (c.equipe) c.equipe = c.equipe.filter(x => x !== id); });
+      db.checklist.forEach(k => { if (k.par === id) k.par = null; });
+      saveData();
+    },
     supprimerChantier(cid) {
       const chemins = db.photos.filter(p => p.chantier_id === cid).map(p => p.chemin);
       outbox = outbox.filter(o => !(o.id === cid || (o.data && o.data.chantier_id === cid) || (o.kind === 'cklist' && o.id === cid))); saveOut();
