@@ -16,6 +16,17 @@
   let auth = JSON.parse(MaloLS.getItem(LS_AUTH) || 'null');
   let db = JSON.parse(MaloLS.getItem(LS_DATA) || 'null') || { employes: [], services: [], chantiers: [], checklist: [], pointages: [], photos: [], notes: [], lu: [], prefs: { nouveau: true, change: true, veille: true, note: false }, synchro: null };
   let outbox = JSON.parse(MaloLS.getItem(LS_OUT) || '[]');
+  // retour depuis le lien « mot de passe oublié » : #access_token=…&type=recovery (ou #error=… si expiré)
+  let recup = null;
+  (function () {
+    const h = location.hash.replace(/^#/, ''); if (!/access_token=|error_code=|error=/.test(h) || /^\//.test(h)) return;
+    const q = new URLSearchParams(h);
+    if (q.get('type') === 'recovery' && q.get('access_token')) {
+      recup = { access: q.get('access_token'), refresh: q.get('refresh_token'), exp: Date.now() + (Number(q.get('expires_in') || 3600) - 60) * 1000 };
+      try { const pl = JSON.parse(atob(recup.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); recup.user = pl.sub; recup.email = pl.email; } catch (e) {}
+    } else if (q.get('error') || q.get('error_code')) recup = { err: 'expire' };
+    if (recup) history.replaceState(null, '', location.pathname + location.search + '#/nouveau-mdp');
+  })();
   if (!db.services) db.services = [];  // cache d'une ancienne version
   const saveAuth = () => MaloLS.setItem(LS_AUTH, JSON.stringify(auth));
   const saveData = () => MaloLS.setItem(LS_DATA, JSON.stringify(db));
@@ -25,7 +36,7 @@
   // Messages du serveur (en anglais) traduits en français
   function fr(m, defaut) {
     const t = [
-      [/signups? not allowed|signup.*disabled/i, 'Les inscriptions sont fermées pour le moment. Demande au patron.'],
+      [/signups? not allowed|signup.*disabled/i, 'Les inscriptions sont fermées pour le moment. Demande à l\'admin.'],
       [/already (registered|exists)/i, 'Cette adresse a déjà un compte. Connecte-toi.'],
       [/invalid login|invalid credentials|invalid grant/i, 'E-mail ou mot de passe incorrect.'],
       [/email not confirmed/i, 'Adresse e-mail pas encore confirmée.'],
@@ -78,17 +89,21 @@
     const depuis = demo.iso(demo.addDays(new Date(), -70));
     const emp = await rest('employes?select=*&order=prenom');
     const patron = emp.some(e => e.id === auth.user && e.role === 'patron' && e.actif);
-    const [sv, ch, ck, pt, ph, nt] = await Promise.all([
+    const [sv, ch, ck, pt, ph, nt, rg, ab] = await Promise.all([
       rest('services?select=*&order=ordre').catch(() => null),   // avant le SQL 5 : services de départ
       rest(`chantiers?select=*,affectations(employe_id)&date=gte.${depuis}&order=date,heure_debut`),
       rest('checklist?select=*&order=ordre'),
       rest(patron ? `pointages?select=*&debut=gte.${depuis}` : `pointages?select=*&employe_id=eq.${auth.user}`),
       rest('photos?select=*'),
       rest('notes?select=*'),
+      rest('reglages?select=data&id=eq.1').catch(() => null),   // avant le SQL 7 : réglages de départ
+      patron ? rest('abonnements?select=*').catch(() => null) : null,   // avant le SQL 8 : pas d'abonnements
     ]);
     // les changements encore en attente gardent la priorité sur ce qui vient du serveur
     const pending = new Set(outbox.map(o => o.id));
     db.employes = emp;
+    if (ab) db.abonnements = ab.map(a => Object.assign({}, a.data, { id: a.id })).map(a => (outbox.find(o => o.kind === 'abo' && o.id === a.id) || {}).data ? Object.assign(a, outbox.find(o => o.kind === 'abo' && o.id === a.id).data) : a);
+    if (rg && rg[0] && !outbox.some(o => o.kind === 'reglages')) db.reglages = rg[0].data || {};
     db.services = sv && sv.length ? sv : window.MALO_SERVICES_DEFAUT;
     db.chantiers = ch.map(c => Object.assign(c, { consignes_le: ms(c.consignes_le), heure_debut: c.heure_debut.slice(0, 5), heure_fin: c.heure_fin.slice(0, 5), equipe: c.affectations.map(a => a.employe_id) }));
     const keep = (local, server) => server.concat(local.filter(x => pending.has(x.id) && !server.some(s => s.id === x.id))).map(s => pending.has(s.id) ? (local.find(l => l.id === s.id) || s) : s);
@@ -117,6 +132,8 @@
       return rest(`chantiers?id=eq.${o.id}`, { method: 'DELETE', headers: JSONH });
     }
     if (o.kind === 'service') return rest('services', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify(o.data) });
+    if (o.kind === 'abo') return rest('abonnements', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ id: o.id, data: o.data }) });
+    if (o.kind === 'reglages') return rest('reglages', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ id: 1, data: o.data, maj_le: new Date().toISOString() }) });
     if (o.kind === 'verif') return rest(`pointages?id=eq.${o.id}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'note') return rest('notes', { method: 'POST', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'photo') {
@@ -146,6 +163,7 @@
     // un seul envoi en attente par élément : le plus récent remplace l'ancien
     const i = outbox.findIndex(o => o.kind === kind && o.id === id && kind !== 'photo');
     const op = { kind, id, data };
+    if (i >= 0 && kind === 'employe') op.data = Object.assign({}, outbox[i].data, data); // garder statut + prénom ensemble
     if (i >= 0) outbox[i] = op; else outbox.push(op);
     saveOut(); flush().catch(() => {});
   }
@@ -184,7 +202,27 @@
       if (old) Object.assign(old, row); else db.services.push(row);
       saveData(); queue('service', row.id, { id: row.id, nom: row.nom, couleur: row.couleur, ordre: row.ordre, checklist: row.checklist, urgence: !!row.urgence, repetition: row.repetition || null, actif: row.actif !== false });
     },
-    ajouterPointage(cid, debut, fin, raison) { const p = { id: uuid(), chantier_id: cid, employe_id: auth.user, debut, fin, corrige: true, raison_correction: raison, debut_avant: null, fin_avant: null, verif: 'a_verifier' }; db.pointages.push(p); saveData(); this._pushPointage(p); },
+    ajouterPointage(cid, debut, fin, raison, emp) { const p = { id: uuid(), chantier_id: cid, employe_id: emp || auth.user, debut, fin, corrige: true, raison_correction: raison, debut_avant: null, fin_avant: null, verif: emp || !this.reglages().corrValide ? 'acceptee' : 'a_verifier' }; db.pointages.push(p); saveData(); this._pushPointage(p); },
+    abonnements() { return db.abonnements || []; },
+    enregistrerAbonnement(a) { db.abonnements = (db.abonnements || []).filter(x => x.id !== a.id).concat([a]); saveData(); const d = Object.assign({}, a); delete d.id; queue('abo', a.id, d); },
+    nouvelId() { return uuid(); },
+    // mot de passe oublié : un lien valable 1 heure, envoyé par e-mail
+    async motDePasseOublie(email) {
+      const r = await fetch(`${URL0}/auth/v1/recover?redirect_to=${encodeURIComponent(location.origin + location.pathname)}`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+      if (r.status === 429) throw new Error('Trop d\'essais d\'un coup. Attends une minute et réessaie.');
+      // sinon on ne dit rien : on ne révèle jamais si l'adresse a un compte
+    },
+    recuperation() { return recup; },
+    async nouveauMotDePasse(pw) {
+      if (!recup || !recup.access) throw new Error('Le lien a expiré.');
+      const r = await fetch(`${URL0}/auth/v1/user`, { method: 'PUT', headers: { apikey: KEY, Authorization: `Bearer ${recup.access}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401 || r.status === 403) { recup = { err: 'expire' }; throw new Error('Le lien a expiré.'); }
+      if (!r.ok) throw new Error(fr(j.msg || j.error_description || j.message || '', 'Le mot de passe n\'a pas pu être changé. Réessaie.'));
+      auth = { access: recup.access, refresh: recup.refresh, exp: recup.exp, user: j.id || recup.user, email: j.email || recup.email }; saveAuth(); recup = null; await pull();
+    },
+    reglages() { return Object.assign({}, window.MALO_REGLAGES_DEFAUT, db.reglages || {}); },
+    setReglage(k, v) { db.reglages = Object.assign({}, db.reglages || {}, { [k]: v }); saveData(); queue('reglages', 1, db.reglages); },
     verifier(id, ok) {
       const p = db.pointages.find(x => x.id === id); if (!p) return;
       if (ok) p.verif = 'acceptee'; else { p.debut = p.debut_avant || p.debut; p.fin = p.fin_avant || p.fin; p.verif = 'refusee'; }
@@ -211,13 +249,13 @@
     },
     pointages(cid) { return db.pointages.filter(p => p.employe_id === auth.user && (!cid || p.chantier_id === cid)); },
     pointageOuvert() { return db.pointages.find(p => p.employe_id === auth.user && !p.fin); },
-    _pushPointage(p) { queue('pointage', p.id, { id: p.id, chantier_id: p.chantier_id, employe_id: p.employe_id, debut: isoT(p.debut), fin: isoT(p.fin), corrige: !!p.corrige, raison_correction: p.raison_correction || null, debut_avant: isoT(p.debut_avant), fin_avant: isoT(p.fin_avant) }); },
+    _pushPointage(p) { queue('pointage', p.id, { id: p.id, chantier_id: p.chantier_id, employe_id: p.employe_id, debut: isoT(p.debut), fin: isoT(p.fin), corrige: !!p.corrige, raison_correction: p.raison_correction || null, debut_avant: isoT(p.debut_avant), fin_avant: isoT(p.fin_avant), verif: p.verif || null }); },
     commencer(cid) { if (this.pointageOuvert()) return; const p = { id: uuid(), chantier_id: cid, employe_id: auth.user, debut: now(), fin: null, corrige: false }; db.pointages.push(p); saveData(); this._pushPointage(p); },
     terminer() { const p = this.pointageOuvert(); if (p) { p.fin = now(); saveData(); this._pushPointage(p); } },
     corriger(id, debut, fin, raison) {
       const p = db.pointages.find(x => x.id === id);
       if (!p.corrige) { p.debut_avant = p.debut; p.fin_avant = p.fin; }
-      p.debut = debut; p.fin = fin; p.corrige = true; p.raison_correction = raison; p.verif = 'a_verifier'; saveData(); this._pushPointage(p);
+      p.debut = debut; p.fin = fin; p.corrige = true; p.raison_correction = raison; p.verif = this.reglages().corrValide ? 'a_verifier' : 'acceptee'; saveData(); this._pushPointage(p);
     },
     photos(cid) { return db.photos.filter(p => p.chantier_id === cid).sort((a, b) => b.prise_le - a.prise_le); },
     async ajouterPhoto(cid, type, piece, blob, noteId) {
@@ -249,6 +287,7 @@
       const old = db.chantiers.find(x => x.id === id);
       // champs du nouveau design (SQL 5) : envoyés seulement s'ils servent
       if (c.code_porte || (old && old.code_porte)) data.code_porte = c.code_porte || null;
+      if (c.abonnement_id || (old && old.abonnement_id)) data.abonnement_id = c.abonnement_id || (old && old.abonnement_id) || null;
       if (c.consignes || (old && old.consignes)) { data.consignes = c.consignes || null; data.consignes_le = old && (old.consignes || '') === (c.consignes || '') ? isoT(old.consignes_le) : isoT(now()); }
       if (old && old.date !== c.date && !old.deplace_depuis && old.date >= demo.iso(new Date())) data.deplace_depuis = old.date;
       const local = Object.assign({}, data, { consignes_le: ms(data.consignes_le) });
@@ -262,6 +301,7 @@
       saveData(); return id;
     },
     setEquipe(cid, ids) { const c = db.chantiers.find(x => x.id === cid); if (c) c.equipe = ids.slice(); saveData(); queue('equipe', cid, ids.slice()); },
+    majEmploye(id, data) { const m = db.employes.find(e => e.id === id); if (!m) return; Object.assign(m, data); saveData(); queue('employe', id, Object.assign({}, data)); },
     async supprimerMembre(id) {
       if (!navigator.onLine) throw new Error('Il faut du réseau pour supprimer un membre.');
       const chemins = await rest('rpc/supprimer_membre', { method: 'POST', headers: JSONH, body: JSON.stringify({ uid: id }) });

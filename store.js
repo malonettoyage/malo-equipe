@@ -38,6 +38,8 @@ window.MaloIDB = function (nom) {
       checklist: ck([['Partout', 'Poussière des surfaces'], ['Partout', 'Sols aspirés et lavés'], ['Cuisine', 'Cuisine et évier'], ['Salle de bain', 'Sanitaires'], ['Partout', 'Poubelles vidées'], ['Partout', 'Miroirs et vitres intérieures']]) },
     { id: 'urgence', nom: 'Extrême / urgence', couleur: '#8D4466', ordre: 5, urgence: true, repetition: null, actif: true, checklist: [] },
   ];
+  // réglages de l'admin partagés avec l'équipe (SQL 7)
+  window.MALO_REGLAGES_DEFAUT = { entreprise: 'Malo Nettoyage', pieces: ['Cuisine', 'Salle de bain', 'Salon', 'Chambre', 'Entrée', 'WC'], corrPeut: true, corrValide: true, corrDelai: 7, raisons: ['Oublié de commencer', 'Oublié de terminer', 'Plus de réseau', 'Autre'], rappel: '19:00', rappelOn: false };
   // anciens services encore possibles sur de vieux chantiers
   window.MALO_SERVICES_ANCIENS = { debarras: { id: 'debarras', nom: 'Débarras', couleur: '#8A6A3A', checklist: [], urgence: false, actif: false } };
 })();
@@ -159,9 +161,15 @@ window.MaloIDB = function (nom) {
     corriger(id, debut, fin, raison) {
       const p = db.pointages.find(x => x.id === id);
       if (!p.corrige) { p.debut_avant = p.debut; p.fin_avant = p.fin; }
-      p.debut = debut; p.fin = fin; p.corrige = true; p.raison_correction = raison; p.verif = 'a_verifier'; save();
+      p.debut = debut; p.fin = fin; p.corrige = true; p.raison_correction = raison; p.verif = this.reglages().corrValide ? 'a_verifier' : 'acceptee'; save();
     },
-    ajouterPointage(cid, debut, fin, raison) { db.pointages.push({ id: 'p-' + uid(), chantier_id: cid, employe_id: db.moi, debut, fin, corrige: true, raison_correction: raison, debut_avant: null, fin_avant: null, verif: 'a_verifier' }); save(); },
+    ajouterPointage(cid, debut, fin, raison, emp) { db.pointages.push({ id: 'p-' + uid(), chantier_id: cid, employe_id: emp || db.moi, debut, fin, corrige: true, raison_correction: raison, debut_avant: null, fin_avant: null, verif: emp || !this.reglages().corrValide ? 'acceptee' : 'a_verifier' }); save(); },
+    abonnements() { return db.abonnements || []; },
+    enregistrerAbonnement(a) { db.abonnements = (db.abonnements || []).filter(x => x.id !== a.id).concat([a]); save(); },
+    nouvelId() { return 'a-' + uid(); },
+    async motDePasseOublie() {}, recuperation() { return null }, async nouveauMotDePasse() {},
+    reglages() { return Object.assign({}, window.MALO_REGLAGES_DEFAUT, db.reglages || {}); },
+    setReglage(k, v) { db.reglages = Object.assign({}, db.reglages || {}, { [k]: v }); save(); },
     verifier(id, ok) {
       const p = db.pointages.find(x => x.id === id); if (!p) return;
       if (ok) p.verif = 'acceptee';
@@ -190,6 +198,7 @@ window.MaloIDB = function (nom) {
       save(); return id;
     },
     setEquipe(cid, ids) { const c = db.chantiers.find(x => x.id === cid); if (c) c.equipe = ids.slice(); save(); },
+    majEmploye(id, data) { const m = db.employes.find(e => e.id === id); if (m) { Object.assign(m, data); save(); } },
     async supprimerMembre(id) {
       db.employes = db.employes.filter(e => e.id !== id);
       ['pointages', 'photos', 'notes'].forEach(t => { db[t] = db[t].filter(x => x.employe_id !== id); });

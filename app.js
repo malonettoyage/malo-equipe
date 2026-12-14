@@ -53,6 +53,7 @@
     mic: svg('<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>'),
     dots: svg('<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>', true),
     sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
     x: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
     arrow: svg('<path d="M5 12h14M12 5l7 7-7 7"/>'),
     upd: svg('<path d="m18 15-6-6-6 6"/>'),
@@ -75,7 +76,7 @@
   const mesFinis = c => S.pointages(c.id).filter(p => p.fin);
   const svcLabel = c => `${dotS(c)}${esc(svc(c).nom)}`;
   const ville = c => esc(String(c.npa_ville || '').replace(/^\d+\s*/, ''));
-  const piecesDe = cid => { const r = [...new Set(S.checklist(cid).map(k => k.piece).filter(p => p && p !== 'Partout'))]; ['Cuisine', 'Salle de bain', 'Salon', 'Entrée', 'Chambre', 'WC', 'Balcon'].forEach(p => { if (!r.includes(p)) r.push(p); }); return r; };
+  const piecesDe = cid => { const r = [...new Set(S.checklist(cid).map(k => k.piece).filter(p => p && p !== 'Partout'))]; (S.reglages ? S.reglages().pieces : ['Cuisine', 'Salle de bain', 'Salon', 'Chambre', 'Entrée', 'WC']).forEach(p => { if (!r.includes(p)) r.push(p); }); return r; };
   const CAT = { materiel: ['Matériel', 'wrench'], casse: ['Casse', 'alert'], avant_apres: ['Avant / Après', 'cam'], autre: ['Autre', 'msg'] };
   const TYPE = { avant: 'Avant', apres: 'Après', probleme: 'Problème' };
 
@@ -105,7 +106,7 @@
   };
   const mini = () => {
     if (patron()) return ''; const o = S.pointageOuvert(); if (!o) return ''; const c = S.chantier(o.chantier_id); if (!c) return '';
-    return `<button class="mini tap" data-go="#/c/${c.id}"><span class="dot"></span><span class="a">${esc(c.adresse)}</span><b data-chrono="${o.debut}">${chrono(now() - o.debut)}</b><span class="round">${I.chev}</span></button>`;
+    return `<button class="mini tap" data-go="#/c/${c.id}"><span class="dot"></span><span class="a">En cours · ${ville(c) || esc(c.adresse)}</span><b data-chrono="${o.debut}">${chrono(now() - o.debut)}</b><span class="round">${I.chev}</span></button>`;
   };
   const bell = () => { const n = S.notifications().filter(x => !x.lu).length; return `<a class="round" href="#/notifs" aria-label="Notifications">${I.bell}${n ? '<span class="ndot"></span>' : ''}</a>`; };
   const offline = () => navigator.onLine ? '' : `<div class="offline">${I.alert}<span>Pas de réseau : tout est gardé sur le téléphone et partira à la prochaine ouverture avec réseau.</span></div>`;
@@ -149,7 +150,7 @@
     let head, body;
     if (pv === 'jour') {
       const cs = S.chantiers().filter(c => c.date === today());
-      head = `<div class="top"><div><div class="h1">Aujourd'hui</div><div class="sub">${jourL(today())} · ${cs.length ? `${cs.length} chantier${cs.length > 1 ? 's' : ''}` : 'aucun chantier'}</div></div>${right}</div>`;
+      head = `<div class="top"><div><div class="h1">Bonjour ${esc(S.moi().prenom)}</div><div class="sub">${jourL(today())} · ${cs.length ? `${cs.length} chantier${cs.length > 1 ? 's' : ''}` : 'aucun chantier'}</div></div>${right}</div>`;
       body = vJour(cs);
     } else if (pv === 'avenir') {
       const fin = S.iso(S.addDays(new Date(), 14));
@@ -203,7 +204,8 @@
     const m0 = monday(new Date()).getTime();
     const groups = [];
     cs.forEach(c => { const m = monday(parseD(c.date)); const k = m.getTime(); let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, m, cs: [] }); g.cs.push(c); });
-    return groups.map(g => {
+    const vus = groups.slice(0, hSem);
+    return vus.map(g => {
       const ps = c => P ? S.tousPointages(c.id) : S.pointages(c.id);
       const tot = g.cs.reduce((s, c) => s + ps(c).reduce((a, p) => a + lenP(p), 0), 0);
       return `<div class="lab">${g.k === m0 ? 'Cette semaine' : g.k === m0 - 7 * 864e5 ? 'Semaine passée' : weekLab(g.m)}<b>${dur(tot)}</b></div><div class="list">${g.cs.map(c => {
@@ -215,8 +217,9 @@
           ${(ck.length && ok === ck.length) || nph ? `<div class="d2">${ck.length && ok === ck.length ? `<span class="green" style="font-weight:700">${I.check}${ok}/${ck.length}</span>` : ''}${nph ? `<span>${I.cam}${nph}</span>` : ''}</div>` : ''}</div>
           <div class="r">${p.length ? `<b>${dur(t)}</b><small>${clock(first)} – ${last ? clock(last) : 'en cours'}</small>` : '<small>pas pointé</small>'}</div></button>`;
       }).join('')}</div>`;
-    }).join('');
+    }).join('') + (groups.length > hSem ? `<button class="btn light" style="margin-top:18px" data-act="hplus">Voir les semaines d'avant</button>` : '');
   }
+  let hSem = 4;
 
   // ---------- FICHE CHANTIER (employé) ----------
   let fSec = 'infos', fCid = null, menuPt = null, openRooms = {};
@@ -287,14 +290,15 @@
   const noteItem = n => `<div class="note-it ${n.categorie ? 'sig' : ''}"><div class="m"><b>${n.employe_id === S.moi().id ? 'Toi' : esc(S.employe(n.employe_id).prenom)}${n.categorie ? ' · ' + esc(CAT[n.categorie][0]) + (n.piece ? ' · ' + esc(n.piece) : '') : ''}</b><span>${quand(n.ecrite_le)}</span></div>${esc(n.texte)}</div>`;
   function loadImgs(ps) { setTimeout(async () => { for (const p of ps) { const el = document.getElementById('g-' + p.id); if (el && !el.src) { try { const b = await S.photoBlob(p.id); if (b) el.src = URL.createObjectURL(b); } catch (e) {} } } }, 0); }
 
+  const peutCorr = c => { const r = S.reglages(); return r.corrPeut !== false && Date.now() - parseD(c.date).getTime() <= (Number(r.corrDelai) + 1) * 864e5; };
   function badgeuse(c) {
     const o = S.pointageOuvert();
     if (o && o.chantier_id === c.id) return `<div class="badge"><div class="l"><small><span class="dot"></span>En cours depuis ${clock(o.debut)}</small><b data-chrono="${o.debut}">${chrono(now() - o.debut)}</b></div><button class="go tap" data-act="terminer" data-id="${c.id}">Terminer</button></div>`;
     if (o) { const oc = S.chantier(o.chantier_id); return `<button class="badge off" data-go="#/c/${o.chantier_id}">En cours ailleurs${oc ? ' · ' + esc(oc.adresse) : ''} ›</button>`; }
     const ps = S.pointages(c.id).filter(p => p.fin).sort((a, b) => b.debut - a.debut);
-    if (ps.length) { const t = ps.reduce((a, p) => a + lenP(p), 0); return `<div class="badge done"><div class="l"><small>${ps[0].verif === 'refusee' ? '<b class="red">Heure refusée · </b>' : ps[0].corrige ? 'Corrigée · ' : ''}Fait · ${clock(ps[ps.length - 1].debut)} – ${clock(ps[0].fin)}</small><b>${dur(t)}</b></div><button class="go" data-act="corr" data-p="${ps[0].id}">Corriger l'heure</button></div>`; }
+    if (ps.length) { const t = ps.reduce((a, p) => a + lenP(p), 0); return `<div class="badge done"><div class="l"><small>${ps[0].verif === 'refusee' ? '<b class="red">Heure refusée · </b>' : ps[0].corrige ? 'Corrigée · ' : ''}Fait · ${clock(ps[ps.length - 1].debut)} – ${clock(ps[0].fin)}</small><b>${dur(t)}</b></div>${peutCorr(c) ? `<button class="go" data-act="corr" data-p="${ps[0].id}">Corriger l'heure</button>` : ''}</div>`; }
     if (c.date > today()) return `<div class="badge off">Prévu ${jourC(c.date).toLowerCase()} à ${hhmm(c.heure_debut)}</div>`;
-    if (c.date < today()) return `<div class="badge done"><div class="l"><small>Pas pointé</small><b>—</b></div><button class="go" data-act="ajout" data-id="${c.id}">Ajouter l'heure</button></div>`;
+    if (c.date < today()) return `<div class="badge done"><div class="l"><small>Pas pointé</small><b>—</b></div>${peutCorr(c) ? `<button class="go" data-act="ajout" data-id="${c.id}">Ajouter l'heure</button>` : ''}</div>`;
     return `<button class="badge idle tap" data-act="commencer" data-id="${c.id}">Commencer</button>`;
   }
   let lastPunch = 0;
@@ -414,15 +418,16 @@
   function sheetCorr(pid, cidNouveau) {
     const p = pid ? S.pointages().find(x => x.id === pid) : null; const c = S.chantier(p ? p.chantier_id : cidNouveau);
     const t = ms => ms ? clock(ms) : '';
-    let raison = p ? (p.raison_correction || (p.fin ? 'Autre' : 'Oublié de terminer')) : 'Oublié de commencer';
+    const RS = S.reglages().raisons; const pick = r => RS.includes(r) ? r : RS[RS.length - 1];
+    let raison = p ? (p.raison_correction || pick(p.fin ? 'Autre' : 'Oublié de terminer')) : pick('Oublié de commencer');
     const base = p ? new Date(p.debut) : parseD(c.date);
     openSheet(`<div class="sh"><div class="h2" style="font-size:26px">${p ? "Corriger l'heure" : "Ajouter l'heure"}</div><button class="cancel" data-close>Annuler</button></div>
       <div class="sub">${jourC(S.iso(base))} · ${esc(c.adresse)}</div>
       <div class="f" style="margin-top:16px"><div class="two"><label><span class="fl" style="margin:0 0 8px">Commencé</span><input class="in" type="time" id="cd" value="${p ? t(p.debut) : hhmm(c.heure_debut)}"></label>
       <label><span class="fl" style="margin:0 0 8px">Terminé</span><input class="in" type="time" id="cf" value="${p ? t(p.fin) : hhmm(c.heure_fin)}"></label></div></div>
       <div class="q">Pourquoi ?</div>
-      <div class="chips wrap" id="rs">${['Oublié de commencer', 'Oublié de terminer', 'Plus de réseau', 'Autre'].map(r => `<button class="chip ${r === raison ? 'on' : ''}" data-r="${r}">${r}</button>`).join('')}</div>
-      <div class="warn" style="margin-top:16px">Le patron verra que cette heure a été corrigée, avec l'heure d'avant.</div>
+      <div class="chips wrap" id="rs">${[...new Set(S.reglages().raisons.concat(p && p.raison_correction ? [p.raison_correction] : []))].map(r => `<button class="chip ${r === raison ? 'on' : ''}" data-r="${r}">${r}</button>`).join('')}</div>
+      <div class="warn" style="margin-top:16px">${S.reglages().corrValide ? "L'admin verra que cette heure a été corrigée, avec l'heure d'avant, et la validera." : "L'admin verra que cette heure a été corrigée, avec l'heure d'avant."}</div>
       <button class="btn" style="margin-top:18px" id="save">Enregistrer</button>`, sh => {
       sh.querySelector('#rs').onclick = e => { const b = e.target.closest('button'); if (!b) return; raison = b.dataset.r; sh.querySelectorAll('#rs button').forEach(x => x.classList.toggle('on', x === b)); };
       sh.querySelector('#save').onclick = () => {
@@ -448,25 +453,38 @@
     });
   }
 
-  // ---------- HEURES (employé) ----------
-  let hOff = 0;
+  // ---------- MES HEURES (employé) : le mois, groupé par semaine ----------
+  let hMois = null;
   function vHeures() {
-    const m = S.addDays(monday(new Date()), hOff * 7); const days = [...Array(7)].map((_, i) => S.iso(S.addDays(m, i)));
-    const all = S.pointages();
-    const ps = all.filter(p => days.includes(S.iso(new Date(p.debut)))).sort((a, b) => b.debut - a.debut);
-    const tot = ps.reduce((s, p) => s + lenP(p), 0);
-    const jeu = S.addDays(m, 3); const mois = all.filter(p => { const d = new Date(p.debut); return d.getMonth() === jeu.getMonth() && d.getFullYear() === jeu.getFullYear(); }).reduce((s, p) => s + lenP(p), 0);
-    const per = days.map(d => ps.filter(p => S.iso(new Date(p.debut)) === d));
-    const tj = per.map(a => a.reduce((s, p) => s + lenP(p), 0)); const max = Math.max(...tj, 4 * 3600e3);
-    return `<div class="scr" style="padding-bottom:${S.pointageOuvert() ? 200 : 120}px"><div class="top" style="align-items:center"><div class="h1">Heures</div>${weekNav(m, 'hwk')}</div>
-      <div class="big">${dur(tot)}</div><div class="sub">${weekLab(m)} · ${MOIS[jeu.getMonth()]} ${dur(mois)}</div>
-      <div class="chart">${days.map((d, i) => { const u = per[i].filter(p => urgent(S.chantier(p.chantier_id))).reduce((s, p) => s + lenP(p), 0); const hpx = Math.round(tj[i] / max * 120);
-        return `<div class="${d === today() ? 'on' : ''}"><i class="${tj[i] ? (u ? 'u' : '') : 'z'}" style="${tj[i] ? `height:${Math.max(10, hpx)}px;${u ? `--p:${100 - Math.round(u / tj[i] * 100)}%` : ''}` : ''}"></i>${JL[parseD(d).getDay()]}</div>`; }).join('')}</div>
-      <div style="border-top:1px solid var(--line);margin-top:18px"></div>
-      ${ps.length ? `<div class="list">${ps.map(p => { const c = S.chantier(p.chantier_id) || { adresse: '?' };
-        return `<button class="it" data-go="#/c/${p.chantier_id}"><div class="mid"><div class="t">${esc(c.adresse)}</div><div class="d">${jourC(S.iso(new Date(p.debut)))} · ${clock(p.debut)} –&nbsp;${p.fin ? clock(p.fin) : '<b class="red">en cours</b>'}${p.verif === 'refusee' ? '&nbsp;· <b class="red">refusée</b>' : p.corrige ? '&nbsp;· <b class="orange">corrigée</b>' : ''}</div></div><div class="r"><b>${dur(lenP(p))}</b></div></button>`; }).join('')}</div>`
-        : '<div class="free" style="margin-top:8px">Pas encore d\'heures cette semaine. Elles apparaissent quand tu touches « Commencer ».</div>'}
+    const all = S.pointages(); const cur = cleMois(new Date());
+    const mois = [...new Set([cur].concat(all.map(p => cleMois(new Date(p.debut)))))].sort().reverse();
+    if (!hMois || !mois.includes(hMois)) hMois = cur;
+    const [a, b] = bornes(hMois);
+    const ps = all.filter(p => p.debut >= a && p.debut < b).sort((x, y) => y.debut - x.debut);
+    const tot = somme(ps); const A = somme(ps.filter(p => abo(chOf(p))));
+    const cw = monday(new Date()).getTime(); const groups = [];
+    ps.forEach(p => { const m = monday(new Date(p.debut)); let g = groups.find(x => x.k === m.getTime()); if (!g) groups.push(g = { k: m.getTime(), m, ps: [] }); g.ps.push(p); });
+    const r = S.reglages();
+    return `<div class="scr" style="padding-bottom:${S.pointageOuvert() ? 200 : 120}px"><div class="h1">Mes heures</div>
+      <div class="chips">${mois.map(k => `<button class="chip ${k === hMois ? 'on' : ''}" data-act="hmois" data-v="${k}">${nomMois(k)}</button>`).join('')}</div>
+      <div class="big" style="${tot ? '' : 'color:#B7BBB8'}">${dur(tot)}</div>${dontAbo(A)}
+      ${r.corrPeut !== false ? `<button class="txtlink" style="margin-top:14px" data-act="oubli">${I.plus}Ajouter une heure oubliée</button>` : ''}
+      ${groups.length ? groups.map(g => `<div class="lab">Semaine ${weekNo(g.m)} · ${g.k === cw ? 'en cours' : weekLab(g.m)}<b>${dur(somme(g.ps))}</b></div><div class="list">${g.ps.map(p => { const c = chOf(p); const d = new Date(p.debut);
+        return `<button class="it ce" data-go="#/c/${p.chantier_id}"><div class="mid"><div class="t"><b>${JC[d.getDay()]} ${d.getDate()}</b> · <span style="font-weight:500">${clock(p.debut)} – ${p.fin ? clock(p.fin) : 'en cours'}</span></div>
+          <div class="jv" style="font-size:16px">${c ? dotS(c) + (ville(c) || esc(c.adresse)) : 'Chantier supprimé'}${!p.fin ? ' <small class="green" style="font-weight:600;margin-left:6px">· en cours</small>' : p.verif === 'refusee' ? ' <small class="red" style="font-weight:600;margin-left:6px">· refusée</small>' : p.corrige ? ' <small class="orange" style="font-weight:600;margin-left:6px">· corrigée</small>' : c && abo(c) ? ' <small class="muted" style="font-weight:500;margin-left:6px">· abonnement</small>' : ''}</div></div>
+          <div class="r"><b style="font-size:18px">${dur(lenP(p))}</b></div><span class="chev">${I.chev}</span></button>`; }).join('')}</div>`).join('')
+        : `<div class="free" style="margin-top:14px">Pas encore d'heures en ${nomMois(hMois).toLowerCase()}. Elles apparaissent quand tu touches « Commencer ».</div>`}
       ${offline()}</div>${mini()}${tabs('heures')}`;
+  }
+  // heure oubliée (employé) : choisir le chantier, début, fin, raison
+  function sheetOubli() {
+    const r = S.reglages(); const lim = S.iso(S.addDays(new Date(), -Number(r.corrDelai || 7)));
+    const cs = S.chantiers().filter(c => c.date <= today() && c.date >= lim).reverse();
+    if (!cs.length) return ask('Pas de chantier', `Tu n'as pas eu de chantier ces ${r.corrDelai} derniers jours.`, 'OK', { non: 'Fermer' });
+    openSheet(`<div class="sh"><div class="h2" style="font-size:26px">Heure oubliée</div><button class="cancel" data-close>Annuler</button></div>
+      <div class="q">Quel chantier ?</div><div id="oc">${cs.slice(0, 8).map(c => `<button class="opt" data-c="${c.id}" style="justify-content:space-between"><span><b>${jourC(c.date)}</b> · ${esc(c.adresse)}</span><span class="small">${hhmm(c.heure_debut)}–${hhmm(c.heure_fin)}</span></button>`).join('')}</div>`, sh => {
+      sh.querySelector('#oc').onclick = ev => { const b = ev.target.closest('[data-c]'); if (b) { closeSheet(); sheetCorr(null, b.dataset.c); } };
+    });
   }
   const weekNav = (m, act) => `<div class="weeknav"><button data-act="${act}" data-d="-1" aria-label="Semaine d'avant">${I.back}</button><span>Sem. ${weekNo(m)}</span><button data-act="${act}" data-d="1" aria-label="Semaine d'après">${I.chev}</button></div>`;
 
@@ -497,7 +515,7 @@
     const r = n => { const c = n.c;
       const k = { deplace: ['var(--orange-soft)', 'var(--orange)', I.cal, 'Chantier déplacé', `${c.deplace_depuis ? jourC(c.deplace_depuis) + ' → ' : ''}${jourC(c.date)} · ${hhmm(c.heure_debut)}`],
         nouveau: ['var(--green-soft)', 'var(--green)', I.plus, 'Nouveau chantier pour toi', `${jourC(c.date)} · ${hhmm(c.heure_debut)}`],
-        refusee: ['var(--red-soft)', 'var(--red)', I.clock, 'Heure refusée par le patron', `${n.p ? jourC(S.iso(new Date(n.p.debut))) : ''} · l'heure d'avant revient`] }[n.type];
+        refusee: ['var(--red-soft)', 'var(--red)', I.clock, "Heure refusée par l'admin", `${n.p ? jourC(S.iso(new Date(n.p.debut))) : ''} · l'heure d'avant revient`] }[n.type];
       return `<button class="it" data-go="#/c/${c.id}"><span class="ic" style="background:${k[0]};color:${k[1]}">${k[2]}</span><div class="mid"><div class="t" style="${n.lu ? 'font-weight:500' : ''}">${k[3]}</div><div class="d">${esc(c.adresse)} · ${k[4]}</div></div><span class="chev">${I.chev}</span></button>`; };
     return `<div class="scr"><div class="topbar">${backBtn()}${ns.length ? '<button class="pillbtn" data-act="toutlu">Tout lu</button>' : ''}</div><div class="h1">Notifications</div>
       ${ns.length ? `<div class="list" style="margin-top:10px">${ns.map(r).join('')}</div>` : '<div class="free" style="margin-top:10px">Pas de notification.</div>'}
@@ -516,7 +534,7 @@
       <div class="foot"><button class="btn" data-act="notifs">${I.bell}Activer les notifications</button></div>`;
   }
 
-  // ---------- ESPACE PATRON ----------
+  // ---------- ESPACE ADMIN ----------
   const etat = c => { const ps = S.tousPointages(c.id); if (ps.some(p => !p.fin)) return ['run', 'En cours']; if (ps.length) return ['ok', 'Terminé']; return ['wait', 'Pas commencé']; };
   const aVerifier = p => p.corrige && (p.verif === 'a_verifier' || !p.verif);
   function alertes() {
@@ -553,10 +571,11 @@
     const ck = S.checklist(id); const ok = ck.filter(x => x.etat !== 'a_faire').length;
     const pb = ck.filter(x => x.etat === 'souci'), na = ck.filter(x => x.etat === 'pas_concerne');
     const phs = S.photos(id); const shown = pFilt === 'tout' ? phs : phs.filter(p => p.type === pFilt); loadImgs(shown);
-    const ns = S.notes(id);
+    const ns = S.notes(id); const aboC = c.abonnement_id && S.abonnements ? S.abonnements().find(x => x.id === c.abonnement_id) : null;
     return `<div class="scr" style="padding-bottom:130px"><div class="topbar">${backBtn()}<a class="pillbtn" href="#/c/${id}/modifier">${I.pen}Modifier</a></div>
       <div class="h" style="display:flex;justify-content:space-between;align-items:center"><span class="fsvc">${svcLabel(c)}</span><span class="state ${k}">${k === 'run' ? '<span class="dot" style="background:var(--green)"></span>' : ''}${t}</span></div>
       <div class="ftitle">${esc(c.adresse)}</div><div class="fmeta">${jourC(c.date)} · ${hhmm(c.heure_debut)} – ${hhmm(c.heure_fin)} · ${esc(c.npa_ville)}</div>
+      ${aboC ? `<div class="abo" style="margin-top:10px">${dotC('#8B5CF0')}Abonnement · ${joursTxt(aboC.jours)}${aboC.au ? ` · jusqu'au ${ddmm(aboC.au)}` : ' · sans fin'}</div>` : ''}
       <div class="lab">Qui y va · heures<button class="act" data-act="equipe" data-id="${id}">${eq.length ? 'Changer' : 'Choisir'}</button></div>
       ${gens.length ? `<div class="list">${gens.map(eid => { const mine = ps.filter(p => p.employe_id === eid).sort((a, b) => a.debut - b.debut); const o = mine.find(p => !p.fin); const tt = mine.reduce((s, p) => s + lenP(p), 0);
         const d = o ? `depuis ${clock(o.debut)}` : mine.length ? `${clock(mine[0].debut)} – ${clock(mine[mine.length - 1].fin)}${mine.some(p => p.corrige) ? ' · <b class="orange">corrigée</b>' : ''}` : 'pas encore commencé';
@@ -570,7 +589,8 @@
       ${shown.length ? `<div class="grid">${shown.map(gridItem).join('')}</div>` : '<div class="free">Pas de photo.</div>'}
       <div class="lab">Notes · ${ns.length}</div>${ns.length ? ns.map(noteItem).join('') : '<div class="free">Pas de note.</div>'}
       ${c.a_ne_pas_faire.length || c.consignes || c.code_porte || c.acces ? `<div class="lab">Ce que l'équipe voit</div>${vInfos(c)}` : ''}
-      <button class="txtbtn red" style="margin-top:26px" data-act="suppr" data-id="${id}">Supprimer le chantier</button>
+      ${aboC && (!aboC.au || aboC.au >= c.date) ? `<button class="txtbtn" style="margin-top:26px" data-act="aboarret" data-id="${id}">Arrêter l'abonnement</button>` : ''}
+      <button class="txtbtn red" style="margin-top:${aboC ? 4 : 26}px" data-act="suppr" data-id="${id}">Supprimer ${aboC ? 'ce soir' : 'le chantier'}</button>
       </div>${tabs('')}`;
   }
   function vCkLecture(id) {
@@ -587,16 +607,24 @@
     return { id: id || undefined, service: s ? s.dataset.v : (draft && draft.service), adresse: t('adresse'), npa_ville: t('npa_ville'), precision_adresse: t('precision_adresse') || null,
       date: g('date'), heure_debut: g('heure_debut'), heure_fin: g('heure_fin'), equipe: [...document.querySelectorAll('#f-qui .on')].map(b => b.dataset.v),
       a_ne_pas_faire: t('anpf').split('\n').map(x => x.trim()).filter(Boolean), consignes: t('consignes') || null, code_porte: t('code_porte') || null, acces: t('acces') || null,
-      contact_nom: t('contact_nom') || null, contact_tel: t('contact_tel') || null, ck: !!(document.getElementById('f-ck') || { classList: { contains: () => false } }).classList.contains('on') };
+      contact_nom: t('contact_nom') || null, contact_tel: t('contact_tel') || null, ck: !!(document.getElementById('f-ck') || { classList: { contains: () => false } }).classList.contains('on'),
+      jours: document.getElementById('f-jours') ? [...document.querySelectorAll('#f-jours .on')].map(b => Number(b.dataset.v)) : undefined, du: g('du'), au: document.getElementById('f-sansfin') && document.getElementById('f-sansfin').classList.contains('on') ? '' : g('au') };
   }
   function vForm(id) {
     const c = id ? S.chantier(id) : null; if (id && !c) return vPJour();
     const svcs = S.services();
-    const v = draft && (draft.id || null) === (id || null) ? draft : c ? Object.assign({}, c, { ck: true }) : { service: svcs[0] ? svcs[0].id : 'fin_de_bail', adresse: '', npa_ville: '1530 Payerne', precision_adresse: '', date: today(), heure_debut: '08:00', heure_fin: '12:00', a_ne_pas_faire: [], consignes: '', code_porte: '', acces: '', contact_nom: '', contact_tel: '', equipe: [], ck: true };
+    const v = draft && (draft.id || null) === (id || null) ? draft : c ? Object.assign({}, c, { ck: true }) : { service: svcs[0] ? svcs[0].id : 'fin_de_bail', adresse: '', npa_ville: S.prefs().ville || '1530 Payerne', precision_adresse: '', date: today(), heure_debut: S.prefs().hd || '08:00', heure_fin: S.prefs().hf || '12:00', a_ne_pas_faire: [], consignes: '', code_porte: '', acces: '', contact_nom: '', contact_tel: '', equipe: [], ck: true };
     const hasCk = c && S.checklist(c.id).length;
     const inp = (k, ph, type = 'text', extra = '') => `<input class="in" id="f-${k}" type="${type}" placeholder="${ph}" value="${esc(v[k] || '')}" ${extra}>`;
     const membres = equipeActive();
-    const sv = svc(v.service);
+    const sv = svc(v.service); const rep = !c && abo({ service: v.service });
+    if (rep) { if (!v.jours) v.jours = [0, 1, 2, 3, 4]; if (!v.du) v.du = today(); if (v.au == null) v.au = ''; { v.heure_debut = v.heure_debut === (S.prefs().hd || '08:00') ? '18:30' : v.heure_debut; v.heure_fin = v.heure_fin === (S.prefs().hf || '12:00') ? '20:00' : v.heure_fin; } }
+    const quand = rep ? `<div class="repbox"><div class="k">${dotC('#8B5CF0')}Répéter (abonnement)</div>
+        <span class="fl">Quels jours</span><div class="j7" id="f-jours">${JL7.map((j, i) => `<button type="button" class="${v.jours.includes(i) ? 'on' : ''}" data-act="fjour" data-v="${i}">${j}</button>`).join('')}</div>
+        <span class="fl">Heure</span><div class="two">${inp('heure_debut', '', 'time')}${inp('heure_fin', '', 'time')}</div>
+        <span class="fl">Du … au …</span><div class="two"><input class="in" id="f-du" type="date" value="${esc(v.du)}"><div class="au"><input class="in" id="f-au" type="date" value="${esc(v.au || '')}" style="${v.au ? '' : 'display:none'}"><button type="button" class="in sf ${v.au ? '' : 'on'}" id="f-sansfin" data-act="fsansfin" style="${v.au ? 'display:none' : ''}">Sans fin</button></div></div></div>`
+      : `<span class="fl" style="margin-bottom:-2px">Quand</span>
+      <div class="two" style="display:grid;grid-template-columns:1.5fr 1fr 1fr">${inp('date', '', 'date')}${inp('heure_debut', '', 'time')}${inp('heure_fin', '', 'time')}</div>`;
     return `<div class="scr" style="padding-bottom:130px"><div class="topbar"><button class="txtbtn" style="margin:0;padding:0 4px" data-act="fcancel" data-id="${id || ''}">Annuler</button><span class="small">Aucun prix dans l'app</span></div>
       <div class="h2">${c ? 'Modifier le chantier' : 'Nouveau chantier'}</div>
       <span class="fl">Service</span>
@@ -604,11 +632,11 @@
       <div class="f">
       <span class="fl" style="margin-bottom:-2px">Adresse</span>${inp('adresse', 'Rue et numéro', 'text', 'autocomplete="off"')}
       <div class="two">${inp('npa_ville', 'NPA et ville')}${inp('precision_adresse', 'Étage, porte')}</div>
-      <span class="fl" style="margin-bottom:-2px">Quand</span>
-      <div class="two" style="display:grid;grid-template-columns:1.5fr 1fr 1fr">${inp('date', '', 'date')}${inp('heure_debut', '', 'time')}${inp('heure_fin', '', 'time')}</div>
+      ${quand}
       </div>
-      <span class="fl">Qui y va</span>
+      <span class="fl">${rep ? 'Équipe fixe (2 à 3 personnes)' : 'Qui y va'}</span>
       ${membres.length ? `<div class="chips wrap" id="f-qui">${membres.map(m => `<button type="button" class="chip g ${(v.equipe || []).includes(m.id) ? 'on' : ''}" data-act="fqui" data-v="${m.id}">${(v.equipe || []).includes(m.id) ? I.check : ''}${esc(m.prenom)}</button>`).join('')}</div>` : '<div class="warn">Accepte d\'abord les membres dans Équipe.</div>'}
+      ${rep ? `<div class="small" style="margin-top:8px">Un soir où quelqu'un manque, tu changes juste ce soir-là.</div><div class="resume" id="f-resume">${resumeAbo(v)}</div>` : ''}
       <span class="fl">À ne pas faire · une consigne par ligne</span>
       <textarea class="in" id="f-anpf" rows="3" placeholder="Ex. Pas d'eau de Javel sur le parquet">${esc((v.a_ne_pas_faire || []).join('\n'))}</textarea>
       <span class="fl">Consignes pour l'équipe</span>
@@ -618,11 +646,20 @@
       <span class="fl">Contact sur place</span>
       <div class="f"><div class="two">${inp('contact_nom', 'Nom')}${inp('contact_tel', 'Téléphone', 'tel')}</div></div>
       <div id="f-ckrow">${hasCk ? '' : ckRow(sv, v.ck)}</div>
-      </div><div class="foot"><button class="btn" data-act="fsave" data-id="${id || ''}">${c ? 'Enregistrer' : 'Créer le chantier'}</button></div>`;
+      </div><div class="foot"><button class="btn" data-act="fsave" data-id="${id || ''}">${c ? 'Enregistrer' : rep ? "Créer l'abonnement" : 'Créer le chantier'}</button></div>`;
+  }
+  // dates des soirs d'une série entre a et b (inclus)
+  const datesAbo = (jours, a, b) => { const out = []; let d = parseD(a); while (S.iso(d) <= b) { if (jours.includes((d.getDay() + 6) % 7)) out.push(S.iso(d)); d = S.addDays(d, 1); } return out; };
+  function resumeAbo(v) {
+    if (!v.du || !v.jours || !v.jours.length) return 'Choisis au moins un jour.';
+    const d = parseD(v.du); let fin = S.iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); if (v.au && v.au < fin) fin = v.au;
+    const n = datesAbo(v.jours, v.du, fin).length; const qui = (v.equipe || []).map(q => S.employe(q).prenom);
+    return `Crée automatiquement <b>${n} soir${n > 1 ? 's' : ''} en ${MOIS[d.getMonth()]}</b>${v.au && v.au <= fin ? '' : ', puis chaque mois'}. Ils apparaissent dans le planning${qui.length ? ' de ' + qui.join(' et ').replace(/ et (?=.* et )/g, ', ') : ''}.`;
   }
   const ckRow = (s, on) => s.checklist && s.checklist.length ? `<span class="fl">Checklist</span><button type="button" class="li" data-act="ftg" style="border:0"><span>Checklist type ${esc(s.nom)}<br><span class="small">${s.checklist.length} points · ${[...new Set(s.checklist.map(k => k.piece))].slice(0, 3).map(p => p.toLowerCase()).join(', ')}</span></span><span class="sw ${on !== false ? 'on' : ''}" id="f-ck"></span></button>` : '';
   function saveForm(id) {
     const v = readForm(id); const s = svc(v.service);
+    if (!id && v.jours) return saveAbo(v);
     if (!v.adresse || !v.npa_ville) return toast("Il manque l'adresse", false);
     if (!v.date || !v.heure_debut || !v.heure_fin) return toast('Il manque la date ou les heures', false);
     if (v.heure_fin <= v.heure_debut) return toast('La fin doit être après le début', false);
@@ -630,6 +667,7 @@
     const ch = Object.assign({}, v, { titre: old && old.titre ? old.titre : s.nom, extreme_urgent: !!s.urgence, repetition: old ? old.repetition || s.repetition || null : s.repetition || null });
     delete ch.equipe; delete ch.ck;
     const ck = v.ck && s.checklist && s.checklist.length ? s.checklist : null;
+    if (old && old.abonnement_id) { const F = diffSoir(old, Object.assign({}, ch, { equipe: v.equipe })); if (Object.keys(F).length) return sheetSoir(old, F, () => { S.enregistrerChantier(ch, v.equipe, ck); draft = null; location.replace('#/c/' + id); pile.pop(); }); }
     const nid = S.enregistrerChantier(ch, v.equipe, ck); draft = null;
     location.replace('#/c/' + nid); pile.pop(); toast(id ? 'Chantier modifié' : `Chantier créé${v.equipe.length ? ' · visible chez ' + v.equipe.map(q => S.employe(q).prenom).join(', ') : ''}`);
   }
@@ -645,9 +683,89 @@
       <button class="btn" style="margin-top:18px" id="save">Enregistrer</button>`, sh => {
       const lab = () => { sh.querySelector('#save').textContent = `Enregistrer · ${sel.size} personne${sel.size > 1 ? 's' : ''}`; }; lab();
       const box = sh.querySelector('#eqs'); if (box) box.onclick = e => { const b = e.target.closest('.it'); if (!b) return; const v = b.dataset.v; sel.has(v) ? sel.delete(v) : sel.add(v); const k = b.querySelector('.ckb'); k.classList.toggle('on', sel.has(v)); k.innerHTML = sel.has(v) ? I.check : ''; lab(); };
-      sh.querySelector('#save').onclick = () => { S.setEquipe(cid, [...sel]); closeSheet(); render(); toast('C\'est enregistré'); };
+      sh.querySelector('#save').onclick = () => { closeSheet(); const F = c.abonnement_id ? diffSoir(c, Object.assign({}, c, { equipe: [...sel] })) : {};
+        if (Object.keys(F).length) return sheetSoir(c, F, () => { S.setEquipe(cid, [...sel]); render(); });
+        S.setEquipe(cid, [...sel]); render(); toast('C\'est enregistré'); };
     });
   }
+  // ---------- ABONNEMENTS : une série de soirs, créés mois après mois ----------
+  const CH_ABO = ['adresse', 'npa_ville', 'precision_adresse', 'heure_debut', 'heure_fin', 'a_ne_pas_faire', 'consignes', 'code_porte', 'acces', 'contact_nom', 'contact_tel', 'equipe'];
+  function saveAbo(v) {
+    if (!v.adresse || !v.npa_ville) return toast("Il manque l'adresse", false);
+    if (!v.jours.length) return toast('Choisis au moins un jour', false);
+    if (!v.du || !v.heure_debut || !v.heure_fin) return toast('Il manque la date ou les heures', false);
+    if (v.heure_fin <= v.heure_debut) return toast('La fin doit être après le début', false);
+    if (v.au && v.au < v.du) return toast('La fin doit être après le début', false);
+    const a = { id: S.nouvelId(), service: v.service, jours: v.jours.sort(), du: v.du, au: v.au || null, jusqu_a: null, ck: v.ck !== false };
+    CH_ABO.forEach(k => { a[k] = v[k] == null ? null : v[k]; }); a.equipe = v.equipe || []; a.a_ne_pas_faire = v.a_ne_pas_faire || [];
+    S.enregistrerAbonnement(a); const n = genererAbos(a.id); draft = null;
+    const d0 = parseD(a.du); const n1 = S.tousChantiers().filter(c => c.abonnement_id === a.id && parseD(c.date).getMonth() === d0.getMonth()).length; void n;
+    location.replace('#/planning'); pile.pop(); toast(`Abonnement créé · ${n1} soir${n1 > 1 ? 's' : ''} en ${MOIS[d0.getMonth()]}`);
+  }
+  // crée les soirs qui manquent (jusqu'à 45 jours devant, et au moins le premier mois)
+  function genererAbos(seul) {
+    if (!patron() || !S.abonnements) return 0; let n = 0;
+    S.abonnements().filter(a => !seul || a.id === seul).forEach(a => {
+      if (!a.jours || !a.jours.length || !a.du) return;
+      const d0 = parseD(a.du); let fin = S.iso(S.addDays(new Date(), 45)); const f1 = S.iso(new Date(d0.getFullYear(), d0.getMonth() + 1, 0)); if (f1 > fin) fin = f1; if (a.au && a.au < fin) fin = a.au;
+      const depuis = a.jusqu_a ? S.iso(S.addDays(parseD(a.jusqu_a), 1)) : a.du; if (depuis > fin) return;
+      const sv = svc(a.service); const ck = a.ck !== false && sv.checklist && sv.checklist.length ? sv.checklist : null;
+      datesAbo(a.jours, depuis, fin).forEach(j => { const ch = { service: a.service, titre: sv.nom, date: j, extreme_urgent: false, abonnement_id: a.id, repetition: 'abonnement' };
+        CH_ABO.forEach(k => { if (k !== 'equipe') ch[k] = a[k] == null ? null : a[k]; }); ch.a_ne_pas_faire = a.a_ne_pas_faire || [];
+        S.enregistrerChantier(ch, a.equipe || [], ck); n++; });
+      S.enregistrerAbonnement(Object.assign({}, a, { jusqu_a: fin }));
+    });
+    return n;
+  }
+  let genT = 0;
+  function genAuto() { if (!patron() || !S.abonnements || !S.abonnements().length || Date.now() - genT < 6e5) return; genT = Date.now(); if (genererAbos()) render(); }
+  const memeVal = (x, y) => JSON.stringify(x == null || x === '' ? null : x) === JSON.stringify(y == null || y === '' ? null : y);
+  function diffSoir(old, nv) { const F = {}; CH_ABO.forEach(k => { const a = k === 'equipe' ? (old.equipe || []).slice().sort() : k.startsWith('heure') ? hhmm(old[k]) : old[k]; const b = k === 'equipe' ? (nv.equipe || []).slice().sort() : k.startsWith('heure') ? hhmm(nv[k]) : nv[k]; if (!memeVal(a, b)) F[k] = nv[k]; }); return F; }
+  const NOMS_CH = { adresse: 'adresse', npa_ville: 'ville', precision_adresse: 'précision', a_ne_pas_faire: 'à ne pas faire', consignes: 'consignes', code_porte: 'code porte', acces: 'accès', contact_nom: 'contact', contact_tel: 'téléphone du contact' };
+  function texteChange(old, F) {
+    const out = [];
+    if (F.equipe) { const av0 = (old.equipe || []).filter(x => !F.equipe.includes(x)).map(x => S.employe(x).prenom), ap = F.equipe.filter(x => !(old.equipe || []).includes(x)).map(x => S.employe(x).prenom);
+      out.push(av0.length && ap.length ? `${av0.join(', ')} → ${ap.join(', ')}` : ap.length ? `+ ${ap.join(', ')}` : `sans ${av0.join(', ')}`); }
+    if (F.heure_debut || F.heure_fin) out.push(`${hhmm(old.heure_debut)}–${hhmm(old.heure_fin)} → ${hhmm(F.heure_debut || old.heure_debut)}–${hhmm(F.heure_fin || old.heure_fin)}`);
+    Object.keys(F).filter(k => NOMS_CH[k]).forEach(k => out.push(NOMS_CH[k]));
+    return out.join(' · ');
+  }
+  // feuille « Modifier quoi ? » d'un soir d'abonnement
+  function sheetSoir(c, F, ceSoir) {
+    const a = S.abonnements ? S.abonnements().find(x => x.id === c.abonnement_id) : null;
+    const pd = parseD(c.date);
+    openSheet(`<div class="small" style="font-size:14.5px;font-weight:600">${dotC('#8B5CF0')}Abonnement · ${ville(c)}</div><div class="h2" style="font-size:26px;margin-top:4px">Modifier quoi ?</div>
+      <div class="sub">Tu as changé : ${esc(texteChange(c, F))}</div>
+      <button class="choix" data-m="1"><b>Seulement ce soir</b><small>${cap(JOURS[pd.getDay()])} ${pd.getDate()} ${MOIS[pd.getMonth()]}, ${hhmm(c.heure_debut)} – ${hhmm(c.heure_fin)}</small></button>
+      ${a ? `<button class="choix" data-m="2"><b>Ce soir et les suivants</b><small>À partir du ${pd.getDate()} ${MOIS[pd.getMonth()]}, les soirs déjà faits ne changent pas</small></button>
+      <button class="choix r" data-m="3"><b>Arrêter l'abonnement</b><small>Fin du contrat : plus de soirs après une date</small></button>` : ''}
+      <button class="txtbtn" data-close style="margin-top:8px">Annuler</button>`, sh => {
+      sh.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; closeSheet();
+        if (m === '1') { ceSoir(); toast('Ce soir est modifié'); }
+        else if (m === '2') { ceSoir(); const n = suivants(a, c, F); toast(`Modifié · ce soir et ${n} soir${n > 1 ? 's' : ''} suivant${n > 1 ? 's' : ''}`); }
+        else sheetArret(a, c.date); });
+    });
+  }
+  function suivants(a, c, F) {
+    let n = 0; const G = Object.assign({}, F); const eq = G.equipe; delete G.equipe;
+    S.tousChantiers().filter(o => o.abonnement_id === a.id && o.date > c.date && !S.tousPointages(o.id).length).forEach(o => {
+      if (Object.keys(G).length) S.enregistrerChantier(Object.assign({}, o, G)); if (eq) S.setEquipe(o.id, eq); n++; });
+    S.enregistrerAbonnement(Object.assign({}, a, F)); render(); return n;
+  }
+  function sheetArret(a, d0) {
+    if (!a) return;
+    openSheet(`<div class="sh"><div class="h2" style="font-size:26px">Arrêter l'abonnement</div><button class="cancel" data-close>Annuler</button></div>
+      <div class="sub" style="font-size:16px;line-height:1.45">Plus de soirs après cette date. Les soirs déjà faits, leurs heures et leurs photos restent.</div>
+      <span class="fl">Dernier soir</span><input class="in" type="date" id="ad" value="${esc(d0)}">
+      <button class="btn redbg" style="margin-top:18px" id="ok">Arrêter l'abonnement</button>`, sh => {
+      sh.querySelector('#ok').onclick = () => { const d = sh.querySelector('#ad').value; if (!d) return toast('Choisis une date', false);
+        const del = S.tousChantiers().filter(o => o.abonnement_id === a.id && o.date > d && !S.tousPointages(o.id).length);
+        del.forEach(o => S.supprimerChantier(o.id)); S.enregistrerAbonnement(Object.assign({}, a, { au: d }));
+        closeSheet(); if (/^#\/c\//.test(location.hash) && !S.chantier(location.hash.split('/')[2])) location.hash = '#/planning'; else render();
+        toast(`Abonnement arrêté${del.length ? ` · ${del.length} soir${del.length > 1 ? 's' : ''} retiré${del.length > 1 ? 's' : ''}` : ''}`); };
+    });
+  }
+  const joursTxt = js => { const t = js.slice().sort().map(i => JL7[i]); return js.length === 5 && [0, 1, 2, 3, 4].every(i => js.includes(i)) ? 'du lundi au vendredi' : t.join(' '); };
   async function supprimer(cid) {
     const c = S.chantier(cid); const nh = S.tousPointages(cid).length;
     if (!(await ask('Supprimer ce chantier ?', `« ${esc(c.adresse)} » disparaît pour tout le monde, avec ses <b>photos, notes et heures</b>. On ne peut pas revenir en arrière.${nh ? `<br><br><span class="orange">${nh} pointage${nh > 1 ? 's' : ''} d'heures ${nh > 1 ? 'seront effacés' : 'sera effacé'}.</span>` : ''}`, 'Supprimer définitivement', { danger: true, non: 'Garder' }))) return;
@@ -687,90 +805,358 @@
   }
   const svKeep = () => { if (!svEdit) return; const n = document.getElementById('sv-nom'); if (n) svEdit.nom = n.value.trim() || svEdit.nom; const r = document.getElementById('sv-rep'); if (r) svEdit.repetition = r.value.trim() || null; const pc = document.getElementById('sv-pc'); if (pc) svEdit._pc = pc.value.trim(); };
 
-  // heures de l'équipe
-  let phOff = 0;
+  // ---------- HEURES DE L'ÉQUIPE : mois, puis jour par jour ----------
+  let phMois = null, phSem = null;
+  const cleMois = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  const nomMois = k => { const [y, m] = k.split('-').map(Number); return cap(MOIS[m - 1]) + (y !== new Date().getFullYear() ? ' ' + y : ''); };
+  const bornes = k => { const [y, m] = k.split('-').map(Number); return [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime()]; };
+  const somme = ps => ps.reduce((s, p) => s + lenP(p), 0);
+  const jourDe = p => S.iso(new Date(p.debut));
+  const chOf = p => S.chantier(p.chantier_id);
+  const abo = c => !!c && (svc(c).id === 'entretien' || /abonnement/i.test(svc(c).nom));
+  const hm = ms => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}h${pad(m % 60)}`; };
+  const JL7 = ['L', 'M', 'Me', 'J', 'V', 'S', 'D'];
+  const actifM = m => m.statut === 'actif' || (!m.statut && m.actif);
+  const dontAbo = A => A ? `<div class="abo"><span class="dot" style="background:#8B5CF0"></span>dont ${dur(A)} d'abonnement</div>` : '';
+  // semaines (lundi) qui touchent le mois [a, b[, jusqu'à aujourd'hui
+  const semainesDu = (a, b) => { const out = []; let m = monday(new Date(a)); while (m.getTime() < b && m.getTime() <= Date.now()) { out.push(m); m = S.addDays(m, 7); } return out; };
+  // pastille d'un jour : lettre (ou numéro), heures, ronds des services ; toucher = détail du jour
+  function pastille(eid, d, ps, num) {
+    const q = ps.filter(p => jourDe(p) === d); const t = somme(q);
+    const cols = [...new Set(q.map(chOf).filter(Boolean).map(c => svc(c).couleur))];
+    const lab = num ? parseD(d).getDate() : JL7[(parseD(d).getDay() + 6) % 7];
+    const cls = ['pj', t ? 'on' : '', q.some(p => p.corrige) ? 'corr' : '', d === today() ? 'auj' : '', d > today() ? 'fut' : ''].join(' ');
+    return `<button class="${cls}" ${q.length ? `data-act="jour" data-e="${eid}" data-d="${d}"` : 'tabindex="-1"'}><b>${lab}</b><small>${q.length ? hm(t) : num ? '' : '–'}</small><span class="pd">${cols.map(c => `<i style="background:${esc(c)}"></i>`).join('')}</span></button>`;
+  }
   function vPHeures() {
-    const m = S.addDays(monday(new Date()), phOff * 7); const fin = S.addDays(m, 7).getTime();
-    const ps = S.tousPointages().filter(p => p.debut >= m.getTime() && p.debut < fin);
-    const urg = p => urgent(S.chantier(p.chantier_id));
-    const tot = ps.reduce((s, p) => s + lenP(p), 0); const U = ps.filter(urg).reduce((s, p) => s + lenP(p), 0);
-    const gens = S.membres().filter(e => ps.some(p => p.employe_id === e.id));
-    const av2 = ps.filter(aVerifier);
-    return `<div class="scr"><div class="top" style="align-items:center"><div class="h1">Heures</div>${weekNav(m, 'phwk')}</div>
-      <div class="big">${dur(tot)}</div><div class="sub">Toute l'équipe · ${weekLab(m)}${U ? ` · dont <b class="red">${dur(U)} en urgence</b>` : ''}</div>
-      <div class="list" style="margin-top:16px;border-top:1px solid var(--line)">${gens.length ? gens.map(e => { const mine = ps.filter(p => p.employe_id === e.id); const t = mine.reduce((a, p) => a + lenP(p), 0); const u = mine.filter(urg).reduce((a, p) => a + lenP(p), 0); const nc = new Set(mine.map(p => p.chantier_id)).size; const k = mine.filter(p => p.corrige).length;
-        return `<button class="it" data-go="#/membre/${e.id}">${av(e.id)}<div class="mid"><div class="t">${esc(e.prenom)}</div><div class="d">${k ? `<b class="orange" style="font-weight:600">${nc} chantier${nc > 1 ? 's' : ''} · ${k} corrigée${k > 1 ? 's' : ''}</b>` : `${nc} chantier${nc > 1 ? 's' : ''}`}</div></div><div class="r"><b>${dur(t)}</b>${u ? `<small class="red" style="font-weight:600">dont ${dur(u)} urgence</small>` : ''}</div></button>`; }).join('') : '<div class="free">Pas d\'heures cette semaine.</div>'}</div>
-      ${av2.map(p => { const c = S.chantier(p.chantier_id); return `<div class="verif"><div class="k">Heure corrigée à vérifier</div><div class="t">${esc(S.employe(p.employe_id).prenom)} · ${jourC(S.iso(new Date(p.debut))).toLowerCase()} · ${c ? esc(c.adresse) : ''}</div>
-        <div class="d">${p.debut_avant ? clock(p.debut_avant) : '?'} – ${p.fin_avant ? clock(p.fin_avant) : 'en cours'} → <b style="color:var(--ink)">${clock(p.debut)} – ${p.fin ? clock(p.fin) : 'en cours'}</b> · ${esc((p.raison_correction || '').toLowerCase())}</div>
-        <div class="row2"><button class="btn white" data-act="verif" data-p="${p.id}" data-v="0">Refuser</button><button class="btn" data-act="verif" data-p="${p.id}" data-v="1">Accepter</button></div></div>`; }).join('')}
-      <div class="small" style="text-align:center;margin-top:20px">Ici, seulement des heures. Le calcul en francs se fait à part.</div>
-      </div>${tabs('heures')}`;
+    const all = S.tousPointages(); const cur = cleMois(new Date());
+    const mois = [...new Set([cur].concat(all.map(p => cleMois(new Date(p.debut)))))].sort().reverse();
+    if (!phMois || !mois.includes(phMois)) phMois = cur;
+    const [a, b] = bornes(phMois);
+    const ps = all.filter(p => p.debut >= a && p.debut < b);
+    const tot = somme(ps); const A = somme(ps.filter(p => abo(chOf(p))));
+    const tt = id => somme(ps.filter(p => p.employe_id === id));
+    const gens = S.membres().filter(e => ps.some(p => p.employe_id === e.id) || (e.role !== 'patron' && actifM(e))).sort((x, z) => tt(z.id) - tt(x.id) || String(x.prenom).localeCompare(z.prenom));
+    const wks = semainesDu(a, b); const cw = monday(new Date()).getTime();
+    if (!phSem || !wks.some(m => m.getTime() === phSem)) phSem = (wks.find(m => m.getTime() === cw) || wks[wks.length - 1] || monday(new Date(a))).getTime();
+    const days = [...Array(7)].map((_, i) => S.iso(S.addDays(new Date(phSem), i)));
+    const av2 = all.filter(aVerifier);
+    const wlab = m => { const e = S.addDays(m, 6); return m.getTime() === cw ? 'en cours' : m.getMonth() === e.getMonth() ? `${m.getDate()}–${e.getDate()}` : `${ddmm(m)}–${ddmm(e)}`; };
+    const presents = [...new Set(ps.map(chOf).filter(Boolean).map(c => svc(c).id))].map(id => S.service(id));
+    const verifs = av2.length ? `<div class="verif"><div class="k"><span class="dot" style="background:var(--orange)"></span>${av2.length} heure${av2.length > 1 ? 's' : ''} à vérifier</div>${av2.map(p => { const c = chOf(p);
+      return `<div class="vi"><div class="t">${esc(S.employe(p.employe_id).prenom)} · ${jourC(jourDe(p)).toLowerCase()}${c ? ' · ' + ville(c) : ''}</div>
+        <div class="d">${p.debut_avant ? clock(p.debut_avant) : '?'} – ${p.fin_avant ? clock(p.fin_avant) : 'en cours'} → <b style="color:var(--ink)">${clock(p.debut)} – ${p.fin ? clock(p.fin) : 'en cours'}</b>${p.raison_correction ? ' · ' + esc(p.raison_correction.toLowerCase()) : ''}</div>
+        <div class="row2"><button class="btn white" data-act="verif" data-p="${p.id}" data-v="0">Refuser</button><button class="btn" data-act="verif" data-p="${p.id}" data-v="1">Accepter</button></div></div>`; }).join('')}</div>` : '';
+    const head = `<div class="h1">Heures</div><div class="chips">${mois.map(k => `<button class="chip ${k === phMois ? 'on' : ''}" data-act="phmois" data-v="${k}">${nomMois(k)}</button>`).join('')}</div>${verifs}`;
+    if (!ps.length) {
+      const prev = mois[mois.indexOf(phMois) + 1];
+      return `<div class="scr">${head}<div class="big" style="color:#B7BBB8">0 h 00</div><div class="sub">Pas encore d'heures en ${nomMois(phMois).toLowerCase()}.</div>
+        ${prev ? `<button class="btn light" style="margin-top:22px" data-act="phmois" data-v="${prev}">Voir ${nomMois(prev).toLowerCase()}</button>` : ''}${offline()}</div>${tabs('heures')}`;
+    }
+    const ligne = e => { const mine = all.filter(p => p.employe_id === e.id); const o = mine.find(p => !p.fin); const nv = mine.filter(aVerifier).length;
+      return `<div class="pers"><button class="ph" data-go="#/membre/${e.id}">${av(e.id, 'sm2')}<span class="n">${esc(e.prenom)}${o ? ' <small class="green">· au travail</small>' : nv ? ` <small class="orange">· ${nv} à vérifier</small>` : ''}</span><b>${dur(tt(e.id))}</b></button>
+        <div class="wk7">${days.map(d => pastille(e.id, d, mine)).join('')}</div></div>`; };
+    return `<div class="scr">${head}
+      <div class="top" style="align-items:flex-end;margin-top:18px"><div class="big" style="margin:0">${dur(tot)}</div><span class="sub" style="margin-bottom:6px">toute l'équipe</span></div>${dontAbo(A)}
+      <div class="lab nb" style="margin-top:24px">Jour par jour</div>
+      <div class="chips wks">${wks.map(m => `<button class="chip ${m.getTime() === phSem ? 'on' : ''}" data-act="phsem" data-v="${m.getTime()}"><b>S${weekNo(m)}</b><small>${wlab(m)}</small></button>`).join('')}</div>
+      <div class="legend">${presents.map(s => `<span>${dotC(s.couleur)}${esc(s.nom.replace(/ \(abonnement\)/i, '') === 'Entretien' ? 'Abonnement' : s.nom)}</span>`).join('')}<span><i class="sq"></i>corrigée</span></div>
+      <div class="lab">Par personne<span>total du mois</span></div>
+      ${gens.map(ligne).join('')}
+      <div class="small" style="text-align:center;margin-top:18px">Touche un jour pour voir son détail : notes, photos, checklist.<br>Ici, seulement des heures. Le calcul en francs se fait à part.</div>
+      ${offline()}</div>${tabs('heures')}`;
+  }
+  // feuille « Détail du jour » d'une personne ; ‹ › passe au jour d'avant / d'après
+  function sheetJour(eid, d0) {
+    let d = d0; const e = S.employe(eid);
+    const draw = sh => {
+      const q = S.tousPointages().filter(p => p.employe_id === eid && jourDe(p) === d).sort((x, y) => x.debut - y.debut);
+      const cids = [...new Set(q.map(p => p.chantier_id))]; const imgs = [];
+      const blocs = cids.map(cid => { const c = S.chantier(cid); const mine = q.filter(p => p.chantier_id === cid); const t = somme(mine); const o = mine.find(p => !p.fin);
+        const h = `<div class="jh"><b>${clock(mine[0].debut)} – ${o ? '<span class="green">en cours</span>' : clock(Math.max(...mine.map(p => p.fin)))}</b><b>${dur(t)}</b></div>`;
+        if (!c) return `<div class="jb">${h}<div class="small">Chantier supprimé</div></div>`;
+        const ns = S.notes(cid).filter(n => n.employe_id === eid && S.iso(new Date(n.ecrite_le)) === d);
+        const phs = S.photos(cid).filter(p => p.employe_id === eid && S.iso(new Date(p.prise_le)) === d); imgs.push(...phs.slice(0, 4));
+        const ck = S.checklist(cid); const ok = ck.filter(k => k.etat !== 'a_faire').length; const sc = ck.filter(k => k.etat === 'souci').length + ns.filter(n => n.categorie && !n.checklist_id).length;
+        return `<div class="jb">${h}<div class="jv">${dotS(c)}${ville(c) || esc(c.adresse)}</div><div class="small" style="margin-left:22px">${esc(svc(c).nom)} · ${esc(c.adresse)}</div>
+          ${mine.some(p => p.corrige) ? '<div class="orange" style="font-weight:700;margin-top:6px">heure corrigée</div>' : ''}
+          ${ns.map(n => `<div class="quote">« ${esc(n.texte)} »</div>`).join('')}
+          ${phs.length ? `<div class="jph">${phs.slice(0, 4).map(p => `<button class="${p.type === 'probleme' ? 'pb' : ''}" data-act="photo" data-p="${p.id}"><img id="g-${p.id}" alt=""><span>${{ avant: 'AV', apres: 'AP', probleme: '!' }[p.type]}</span></button>`).join('')}${phs.length > 4 ? `<span class="plus">+${phs.length - 4}</span>` : ''}</div>` : ''}
+          <div class="d2">${ck.length ? `<span class="green" style="font-weight:700">${I.check}checklist ${ok}/${ck.length}</span>` : ''}${sc ? `<b class="red">${sc} souci${sc > 1 ? 's' : ''}</b>` : ''}${ns.length ? '' : '<span>pas de note</span>'}<span>${phs.length ? `${phs.length} photo${phs.length > 1 ? 's' : ''}` : 'pas de photo'}</span></div>
+          <a class="txtlink" href="#/c/${cid}">Ouvrir le chantier${I.chev}</a></div>`; });
+      const pd = parseD(d);
+      sh.querySelector('#jcore').innerHTML = `<div class="jnav"><button class="round" data-j="-1" aria-label="Jour d'avant">${I.back}</button><div><div class="h2" style="font-size:24px">${cap(JOURS[pd.getDay()])} ${pd.getDate()} ${MOIS[pd.getMonth()]}</div><div class="sub">${cids.length ? `${cids.length} chantier${cids.length > 1 ? 's' : ''} · ${dur(somme(q))}` : 'aucune heure'}</div></div><button class="round" data-j="1" aria-label="Jour d'après">${I.chev}</button></div>
+        ${blocs.join('') || '<div class="free">Pas d\'heures ce jour-là.</div>'}`;
+      loadImgs(imgs);
+    };
+    openSheet(`<div class="sh"><b class="muted" style="font-size:16px">${esc(e.prenom)}</b><button class="cancel" data-close>Fermer</button></div><div id="jcore"></div>`, sh => {
+      draw(sh); sh.addEventListener('click', ev => { const j = ev.target.closest('[data-j]'); if (j) { d = S.iso(S.addDays(parseD(d), Number(j.dataset.j))); draw(sh); } });
+    });
   }
 
-  // équipe
+  // ---------- ÉQUIPE ----------
+  const m1 = () => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const prochainDe = id => S.tousChantiers().filter(c => (c.equipe || []).includes(id) && at(c.date, c.heure_fin) > now()).sort((x, y) => (x.date + x.heure_debut).localeCompare(y.date + y.heure_debut));
+  const quandC = c => `${c.date === today() ? "aujourd'hui" : c.date === S.iso(S.addDays(new Date(), 1)) ? 'demain' : jourC(c.date).toLowerCase() + ' ·'} ${hhmm(c.heure_debut)}`;
   function vEquipe() {
     const ms = S.membres().filter(m => m.id !== S.moi().id);
-    const att = ms.filter(m => m.statut === 'attente'), act = ms.filter(m => m.statut === 'actif' || (!m.statut && m.actif)), off = ms.filter(m => m.statut === 'desactive' || m.statut === 'refuse');
-    const ss = S.services();
-    return `<div class="scr"><div class="h1">Équipe</div>
-      <button class="invite" data-act="share"><div><b>Inviter quelqu'un</b><span>Envoie le lien de l'app sur WhatsApp</span></div><span class="round">${I.share}</span></button>
-      ${att.length ? `<div class="lab nb">Attend ton accord · ${att.length}</div>${att.map(m => `<div class="req"><div class="who">${av(m.id)}<div><b>${esc(m.prenom)}</b><span>${esc(m.email || '')}</span></div></div>
-        <div class="row2"><button class="btn white" data-act="statut" data-id="${m.id}" data-v="refuse">Refuser</button><button class="btn" data-act="statut" data-id="${m.id}" data-v="actif">Accepter</button></div></div>`).join('')}` : ''}
-      <div class="lab">Membres · ${act.length}</div>
-      ${act.length ? `<div class="list">${act.map(m => `<div class="it" style="padding:6px 0">${av(m.id)}<button class="mid" data-go="#/membre/${m.id}" style="min-height:56px;text-align:left"><div class="t">${esc(m.prenom)}</div></button><button class="linkr" data-act="statut" data-id="${m.id}" data-v="desactive">Désactiver</button><button class="linkr" style="color:var(--red)" data-act="delmembre" data-id="${m.id}">Supprimer</button></div>`).join('')}</div>` : '<div class="free">Personne pour l\'instant. Touche « Inviter quelqu\'un ».</div>'}
-      ${off.length ? `<div class="lab">Accès coupé · ${off.length}</div><div class="list">${off.map(m => `<div class="it" style="padding:6px 0">${av(m.id)}<div class="mid"><div class="t muted">${esc(m.prenom)}</div></div><button class="linkr" style="color:var(--green)" data-act="statut" data-id="${m.id}" data-v="actif">Réactiver</button><button class="linkr" style="color:var(--red)" data-act="delmembre" data-id="${m.id}">Supprimer</button></div>`).join('')}</div>` : ''}
-      <div class="lab">Réglages</div>
-      <div><button class="li" data-go="#/services"><span style="display:flex;align-items:center"><span class="dots3">${ss.slice(0, 3).map(s => `<i style="background:${esc(s.couleur)}"></i>`).join('')}</span>Mes services</span><span class="v">${ss.length} <span style="vertical-align:-4px">${I.chev.replace('<svg', '<svg width="18" height="18"')}</span></span></button>
-      ${envoiLi()}<button class="li" data-go="#/installer"><span>Aide à l'installation</span><span class="v">${I.chev.replace('<svg', '<svg width="18" height="18"')}</span></button>
-      ${S.mode === 'demo' ? '<button class="li" data-act="reset"><span>Recommencer la démo</span></button>' : '<button class="li" data-act="logout"><span class="red" style="font-weight:600">Se déconnecter</span></button>'}</div>
+    const att = ms.filter(m => m.statut === 'attente'), act = ms.filter(actifM), off = ms.filter(m => m.statut === 'desactive' || m.statut === 'refuse');
+    const P = S.tousPointages(); const t1 = m1(); const lim = now() - 7 * 864e5;
+    const enCours = id => P.find(p => p.employe_id === id && !p.fin);
+    act.sort((x, y) => (enCours(y.id) ? 1 : 0) - (enCours(x.id) ? 1 : 0) || String(x.prenom).localeCompare(y.prenom));
+    const ligne = m => { const o = enCours(m.id); const nx = !o && prochainDe(m.id)[0];
+      const nv = P.filter(p => p.employe_id === m.id && aVerifier(p)).length;
+      const sc = S.notes().filter(n => n.employe_id === m.id && n.categorie && n.ecrite_le >= lim).length;
+      return `<button class="it" data-go="#/membre/${m.id}">${av(m.id)}<div class="mid"><div class="t">${esc(m.prenom)}</div>
+        <div class="d">${o ? `<b class="green"><span class="dot" style="background:var(--green)"></span>au travail depuis ${clock(o.debut)}</b>` : nx ? `prochain : ${quandC(nx)}` : 'pas de chantier prévu'}</div>
+        ${nv || sc ? `<div class="tags">${nv ? `<span class="tag o">${nv} heure${nv > 1 ? 's' : ''} à vérifier</span>` : ''}${sc ? `<span class="tag r">${sc} souci${sc > 1 ? 's' : ''} signalé${sc > 1 ? 's' : ''}</span>` : ''}</div>` : ''}</div>
+        <div class="r"><b>${dur(somme(P.filter(p => p.employe_id === m.id && p.debut >= t1)))}</b></div><span class="chev">${I.chev}</span></button>`; };
+    return `<div class="scr"><div class="top" style="align-items:center"><div class="h1">Équipe</div><div style="display:flex;gap:10px"><button class="pillbtn" data-act="share">${I.share}Inviter</button><button class="round" data-go="#/reglages" aria-label="Réglages">${I.gear}</button></div></div>
+      ${att.length ? `<div class="reqbox"><div class="k">Attend ton accord · ${att.length}</div>${att.map(m => `<div class="req"><div class="who">${av(m.id)}<div><b>${esc(m.prenom)}</b><span>${esc(m.email || '')}${m.cree_le ? ' · ' + quand(Date.parse(m.cree_le) || m.cree_le) : ''}</span></div></div>
+        <div class="row2"><button class="btn white" data-act="statut" data-id="${m.id}" data-v="refuse">Refuser</button><button class="btn" data-act="statut" data-id="${m.id}" data-v="actif">Accepter</button></div></div>`).join('')}</div>` : ''}
+      <div class="lab">Membres · ${act.length}<span>heures ce mois</span></div>
+      ${act.length ? `<div class="list">${act.map(ligne).join('')}</div>` : '<div class="free">Personne pour l\'instant. Touche « Inviter ».</div>'}
+      ${off.length ? `<button class="li" data-go="#/acces" style="border-top:1px solid var(--line)"><span class="muted" style="font-weight:600">Accès coupé · ${off.length}</span><span class="chev muted">${I.chev}</span></button>` : ''}
+      ${offline()}</div>${tabs('equipe')}`;
+  }
+  function vAcces() {
+    const off = S.membres().filter(m => m.statut === 'desactive' || m.statut === 'refuse');
+    return `<div class="scr"><div class="topbar">${backBtn('#/equipe')}</div><div class="h1">Accès coupé</div><div class="sub">Ils ne peuvent plus se connecter. Leurs heures, photos et notes restent.</div>
+      ${off.length ? `<div class="list" style="margin-top:12px">${off.map(m => `<div class="it">${av(m.id)}<button class="mid" data-go="#/membre/${m.id}"><div class="t">${esc(m.prenom)}</div><div class="d">${m.statut === 'refuse' ? 'demande refusée' : 'accès coupé'}</div></button><button class="pillbtn" data-act="statut" data-id="${m.id}" data-v="actif">Réactiver</button></div>`).join('')}</div>` : '<div class="free">Personne.</div>'}
       </div>${tabs('equipe')}`;
   }
 
-  // fiche d'un membre
-  let mPer = 'mois', mOff = 0;
+  // ---------- FICHE D'UN MEMBRE : tout ici, mois par mois ----------
+  let mMois = null, mVoir = false, mFor = null;
   function vMembre(id) {
     const e = S.employe(id); if (!e || e.prenom === '?') return vEquipe();
-    let a, b, lab;
-    if (mPer === 'mois') { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() + mOff); a = d.getTime(); const f = new Date(d); f.setMonth(f.getMonth() + 1); b = f.getTime(); lab = cap(MOIS[d.getMonth()]); }
-    else { const m = S.addDays(monday(new Date()), mOff * 7); a = m.getTime(); b = S.addDays(m, 7).getTime(); lab = `Sem. ${weekNo(m)}`; }
-    const ps = S.tousPointages().filter(p => p.employe_id === id && p.debut >= a && p.debut < b);
-    const cids = [...new Set(ps.map(p => p.chantier_id))].map(S.chantier).filter(Boolean).sort((x, y) => (y.date + y.heure_debut).localeCompare(x.date + x.heure_debut));
-    const ns = S.notes().filter(n => n.employe_id === id && n.ecrite_le >= a && n.ecrite_le < b);
-    const tot = ps.reduce((s, p) => s + lenP(p), 0);
+    if (mFor !== id) { mFor = id; mMois = null; mVoir = false; }
+    const mine = S.tousPointages().filter(p => p.employe_id === id); const cur = cleMois(new Date());
+    const mois = [...new Set([cur].concat(mine.map(p => cleMois(new Date(p.debut)))))].sort().reverse();
+    if (!mMois || !mois.includes(mMois)) mMois = cur;
+    const [a, b] = bornes(mMois); const ps = mine.filter(p => p.debut >= a && p.debut < b);
+    const tot = somme(ps); const A = somme(ps.filter(p => abo(chOf(p))));
+    const cs = [...new Set(ps.map(p => p.chantier_id))].map(S.chantier).filter(Boolean).sort((x, y) => (y.date + y.heure_debut).localeCompare(x.date + x.heure_debut));
+    const nAbo = cs.filter(abo).length, nU = cs.length - nAbo;
     const depuis = e.cree_le ? new Date(e.cree_le) : null;
-    return `<div class="scr"><div class="topbar">${backBtn('#/equipe')}${e.telephone ? `<a class="pillbtn" href="tel:${esc(e.telephone)}">${I.tel}Appeler</a>` : ''}</div>
-      <div class="me">${av(id, 'xl')}<div><div class="h1">${esc(e.prenom)}</div><div class="sub">${depuis && !isNaN(depuis) ? `Dans l'équipe depuis ${MC[depuis.getMonth()]} ${depuis.getFullYear()}` : esc(e.email || '')}</div></div></div>
-      <div class="top" style="align-items:center;margin-top:18px"><div class="weeknav"><button data-act="mwk" data-d="-1" aria-label="Avant">${I.back}</button><span style="min-width:110px">${lab}</span><button data-act="mwk" data-d="1" aria-label="Après">${I.chev}</button></div>
-        <div style="font-size:16px"><button data-act="mper" data-v="semaine" class="${mPer === 'semaine' ? '' : 'muted'}" style="min-height:44px;font-weight:${mPer === 'semaine' ? 700 : 500}">Semaine</button> · <button data-act="mper" data-v="mois" class="${mPer === 'mois' ? '' : 'muted'}" style="min-height:44px;font-weight:${mPer === 'mois' ? 700 : 500}">Mois</button></div></div>
-      <div class="stats"><div><b>${dur(tot)}</b><span>heures</span></div><div><b>${cids.length}</b><span>chantiers</span></div><div><b>${ns.length}</b><span>notes</span></div></div>
+    const o = mine.find(p => !p.fin); const oc = o && chOf(o);
+    const st = e.statut === 'attente' ? 'En attente' : e.statut === 'desactive' ? '<span class="red">Accès coupé</span>' : e.statut === 'refuse' ? '<span class="red">Refusé</span>' : 'Actif';
+    const lui = e.role !== 'patron' && e.id !== S.moi().id;
+    // calendrier du mois
+    const d1 = new Date(a); const lead = (d1.getDay() + 6) % 7; const nd = new Date(d1.getFullYear(), d1.getMonth() + 1, 0).getDate();
+    const cal = [...Array(lead)].map(() => '<span></span>').concat([...Array(nd)].map((_, i) => pastille(id, S.iso(new Date(d1.getFullYear(), d1.getMonth(), i + 1)), mine, true))).join('');
+    // services effectués
+    const parSvc = {}; ps.forEach(p => { const c = chOf(p); if (!c) return; const s = svc(c); const g = parSvc[s.id] || (parSvc[s.id] = { s, cs: new Set(), t: 0 }); g.cs.add(c.id); g.t += lenP(p); });
+    const svcs = Object.values(parSvc).sort((x, y) => y.t - x.t);
+    const prochains = prochainDe(id).slice(0, 3);
+    const nph = S.tousChantiers().reduce((s, c) => s + S.photos(c.id).filter(p => p.employe_id === id).length, 0);
+    const ligneC = (c, extra, droite) => `<button class="it ce" data-go="#/c/${c.id}"><div class="mid"><div class="t"><b>${c.date === today() ? "Aujourd'hui" : jourC(c.date)}</b> · <span style="font-weight:500">${extra}</span></div>
+      <div class="jv">${dotS(c)}${ville(c) || esc(c.adresse)}</div><div class="small" style="margin-left:22px">${esc(c.adresse)}${abo(c) ? ' · abonnement' : ''}</div>${droite ? droite.bas : ''}</div>${droite ? `<div class="r"><b>${droite.t}</b></div>` : `<span class="chev">${I.chev}</span>`}</button>`;
+    const faits = cs.map(c => { const q = ps.filter(p => p.chantier_id === c.id).sort((x, y) => x.debut - y.debut); const oo = q.find(p => !p.fin);
+      const cn = S.notes(c.id).filter(n => n.employe_id === id); const np = S.photos(c.id).filter(p => p.employe_id === id).length;
+      const sc = S.checklist(c.id).filter(k => k.etat === 'souci' && k.par === id).length + cn.filter(n => n.categorie && !n.checklist_id).length;
+      const ck = S.checklist(c.id); const ok = ck.filter(k => k.etat !== 'a_faire').length;
+      const bas = `${q.some(p => p.corrige) ? '<div class="orange" style="font-weight:700;font-size:14px;margin-top:4px">corrigée</div>' : ''}${cn.map(n => `<div class="quote">« ${esc(n.texte)} »</div>`).join('')}
+        ${np || sc || ck.length ? `<div class="d2">${np ? `<span>${np} photo${np > 1 ? 's' : ''}</span>` : ''}${sc ? `<b class="red">${sc} souci${sc > 1 ? 's' : ''}</b>` : ''}${ck.length ? `<span>checklist ${ok}/${ck.length}</span>` : ''}</div>` : ''}`;
+      return ligneC(c, `${clock(q[0].debut)} – ${oo ? 'en cours' : clock(q[q.length - 1].fin)}`, { t: dur(somme(q)), bas }); });
+    return `<div class="scr"><div class="topbar">${backBtn('#/equipe')}${lui ? `<button class="round" data-act="mmenu" data-id="${id}" aria-label="Plus">${I.dots}</button>` : ''}</div>
+      <div class="me">${av(id, 'xl')}<div><div class="h1">${esc(e.prenom)}</div><div class="sub">${st}${depuis && !isNaN(depuis) ? ` · dans l'équipe depuis ${MC[depuis.getMonth()]} ${depuis.getFullYear()}` : ''}</div></div></div>
+      ${o ? `<button class="badge" style="margin-top:16px" data-go="#/c/${o.chantier_id}"><div class="l"><small><span class="dot"></span>Au travail depuis ${clock(o.debut)}</small><b style="font-size:19px">${oc ? ville(oc) || esc(oc.adresse) : ''}</b></div><b class="chr" data-chrono="${o.debut}">${chrono(now() - o.debut)}</b></button>` : ''}
+      ${e.statut === 'attente' ? `<div class="row2" style="margin-top:16px"><button class="btn white" data-act="statut" data-id="${id}" data-v="refuse">Refuser</button><button class="btn" data-act="statut" data-id="${id}" data-v="actif">Accepter</button></div>` : ''}
+      ${lui && (e.statut === 'desactive' || e.statut === 'refuse') ? `<button class="btn light" style="margin-top:16px" data-act="statut" data-id="${id}" data-v="actif">Réactiver l'accès</button>` : ''}
+      <div class="chips">${mois.map(k => `<button class="chip ${k === mMois ? 'on' : ''}" data-act="mmois" data-v="${k}">${nomMois(k)}</button>`).join('')}</div>
+      <div class="top" style="align-items:flex-end;margin-top:18px"><div class="big" style="margin:0">${dur(tot)}</div><span class="sub" style="margin-bottom:6px">${nU} chantier${nU > 1 ? 's' : ''}${nAbo ? ` · ${nAbo} soir${nAbo > 1 ? 's' : ''}` : ''}</span></div>${dontAbo(A)}
+      <div class="cal7">${JL7.map(j => `<span class="jl">${j}</span>`).join('')}${cal}</div>
+      <div class="small" style="margin-top:8px">Touche un jour pour son détail : notes, photos, checklist. Cadre orange : heure corrigée.</div>
+      ${svcs.length ? `<div class="lab">Services effectués</div>${svcs.map(g => { const n = g.cs.size; const ab = abo({ service: g.s.id });
+        return `<div class="li sv"><span><i class="sq2" style="background:${esc(g.s.couleur)}"></i><b>${esc(g.s.nom)}</b> <span class="muted">· ${n} ${ab ? 'soir' : 'chantier'}${n > 1 ? 's' : ''}</span></span><b>${dur(g.t)}</b></div>`; }).join('')}` : ''}
+      ${prochains.length ? `<div class="lab">Prochains chantiers</div><div class="list">${prochains.map(c => ligneC(c, `${hhmm(c.heure_debut)} – ${hhmm(c.heure_fin)}`)).join('')}</div>` : ''}
       <div class="lab">Chantiers effectués</div>
-      ${cids.length ? `<div class="list">${cids.map(c => { const mine = ps.filter(p => p.chantier_id === c.id).sort((x, y) => x.debut - y.debut); const t = mine.reduce((s, p) => s + lenP(p), 0); const o = mine.find(p => !p.fin);
-        const cn = S.notes(c.id).filter(n => n.employe_id === id); const nph = S.photos(c.id).filter(p => p.employe_id === id).length; const sc = S.checklist(c.id).filter(k => k.etat === 'souci' && k.par === id).length + cn.filter(n => n.categorie && !n.checklist_id).length;
-        const ck = S.checklist(c.id); const ok = ck.filter(k => k.etat !== 'a_faire').length;
-        return `<button class="it" data-go="#/c/${c.id}" style="align-items:flex-start"><div class="mid"><div class="t">${esc(c.adresse)}</div>
-          <div class="d">${dotS(c)}${jourC(c.date)} · ${clock(mine[0].debut)} –&nbsp;${o ? '<b class="green">en cours</b>' : clock(mine[mine.length - 1].fin)}${mine.some(p => p.corrige) ? '&nbsp;· <b class="orange">corrigée</b>' : ''}</div>
-          ${cn.map(n => `<div class="quote">« ${esc(n.texte)} »</div>`).join('')}
-          ${nph || sc || ck.length ? `<div class="d2">${nph ? `<span>${nph} photo${nph > 1 ? 's' : ''}</span>` : ''}${sc ? `<b class="red">${sc} souci${sc > 1 ? 's' : ''}</b>` : ''}${ck.length ? `<span>checklist ${ok}/${ck.length}</span>` : ''}</div>` : ''}</div>
-          <div class="r"><b>${dur(t)}</b></div></button>`; }).join('')}</div>` : '<div class="free">Pas de chantier sur cette période.</div>'}
-      ${e.role !== 'patron' && e.id !== S.moi().id ? `<button class="txtbtn red" style="margin-top:26px" data-act="delmembre" data-id="${id}">Supprimer ${esc(e.prenom)} de l'équipe</button>` : ''}
+      ${faits.length ? `<div class="list">${(mVoir ? faits : faits.slice(0, 3)).join('')}</div>${!mVoir && faits.length > 3 ? `<button class="txtbtn" style="color:var(--green)" data-act="mvoir">Voir les ${faits.length - 3} autres</button>` : ''}` : `<div class="free">Pas de chantier en ${nomMois(mMois).toLowerCase()}.</div>`}
+      <button class="li" data-go="#/membre/${id}/photos" style="border-top:1px solid var(--line);margin-top:8px"><span style="display:flex;align-items:center;gap:12px">${I.cam.replace('<svg', '<svg width="22" height="22"')}<b style="font-weight:600">Toutes ses photos</b></span><span class="v">${nph} ${I.chev.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px"')}</span></button>
       </div>${tabs('equipe')}`;
+  }
+  let mpFilt = 'tout';
+  function vMPhotos(id) {
+    const e = S.employe(id);
+    const cs = S.tousChantiers().slice().reverse().map(c => ({ c, ps: S.photos(c.id).filter(p => p.employe_id === id && (mpFilt === 'tout' || p.type === mpFilt)) })).filter(g => g.ps.length);
+    loadImgs(cs.reduce((t, g) => t.concat(g.ps), []).slice(0, 60));
+    return `<div class="scr"><div class="topbar">${backBtn('#/membre/' + id)}</div><div class="h1">Photos de ${esc(e.prenom)}</div>
+      <div class="chips">${[['tout', 'Tout'], ['avant', 'Avant'], ['apres', 'Après'], ['probleme', 'Problème']].map(([k, t]) => `<button class="chip ${mpFilt === k ? 'on' : ''}" data-act="mpfilt" data-v="${k}">${t}</button>`).join('')}</div>
+      ${cs.length ? cs.map(g => `<div class="lab">${esc(g.c.adresse)}<span>${jourC(g.c.date)}</span></div><div class="grid">${g.ps.map(gridItem).join('')}</div>`).join('') : '<div class="free" style="margin-top:14px">Pas de photo.</div>'}
+      </div>${tabs('equipe')}`;
+  }
+  // menu ⋯ de la fiche
+  function sheetMMenu(id) {
+    const e = S.employe(id); const on = actifM(e);
+    const opt = (k, ic, t, d, cls) => `<button class="mopt ${cls || ''}" data-m="${k}"><span class="mic">${ic}</span><span class="mt"><b>${t}</b><small>${d}</small></span>${k === 'mo' || k === 'mh' ? `<span class="chev">${I.chev}</span>` : ''}</button>`;
+    openSheet(`<div class="sh"><div class="h2" style="font-size:26px">${esc(e.prenom)}</div><button class="cancel" data-close>Fermer</button></div><div style="margin-top:6px">
+      ${opt('mo', I.pen, 'Modifier', 'Changer le prénom')}
+      ${opt('mh', I.clock, 'Ajouter une heure oubliée', "Pour un chantier où il n'a pas pointé")}
+      ${on ? opt('md', I.ban, "Désactiver l'accès", 'Il ne peut plus se connecter. Ses heures restent.', 'o') : opt('mr', I.check, "Réactiver l'accès", 'Il peut de nouveau se connecter.', 'g')}
+      ${opt('ms', I.alert, `Supprimer ${esc(e.prenom)}`, 'Efface tout : heures, photos, notes. Impossible à annuler.', 'r')}</div>`, sh => {
+      sh.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; const k = b.dataset.m; closeSheet();
+        if (k === 'mo') sheetMembre(id); else if (k === 'mh') sheetHeureAdmin(id); else if (k === 'md') changerStatut(id, 'desactive'); else if (k === 'mr') changerStatut(id, 'actif'); else if (k === 'ms') sheetSuppr(id); });
+    });
+  }
+  function sheetMembre(id) {
+    const e = S.employe(id);
+    openSheet(`<div class="sh"><div class="h2" style="font-size:26px">Modifier</div><button class="cancel" data-close>Annuler</button></div>
+      <span class="fl">Prénom</span><input class="in" id="mp" value="${esc(e.prenom)}" placeholder="Prénom">
+      <button class="btn" style="margin-top:18px" id="save">Enregistrer</button>`, sh => {
+      sh.querySelector('#save').onclick = () => { const p = sh.querySelector('#mp').value.trim(); if (!p) return toast('Écris le prénom', false);
+        S.majEmploye(id, { prenom: p, initiales: ini(p) }); closeSheet(); render(); toast('C\'est enregistré'); };
+    });
+  }
+  function sheetHeureAdmin(id) {
+    const e = S.employe(id); const lim = S.iso(S.addDays(new Date(), -31));
+    const cs = S.tousChantiers().filter(c => (c.equipe || []).includes(id) && c.date <= today() && c.date >= lim).reverse();
+    if (!cs.length) return ask('Pas de chantier', `${esc(e.prenom)} n'a pas de chantier ces 30 derniers jours. Ajoute-le d'abord dans « Qui y va » du chantier.`, 'OK', { non: 'Fermer' });
+    let cid = cs[0].id;
+    openSheet(`<div class="sh"><div class="h2" style="font-size:24px">Heure oubliée · ${esc(e.prenom)}</div><button class="cancel" data-close>Annuler</button></div>
+      <div class="q">Quel chantier ?</div><div id="hc">${cs.slice(0, 8).map(c => `<button class="opt ${c.id === cid ? 'on' : ''}" data-c="${c.id}" style="justify-content:space-between"><span><b>${jourC(c.date)}</b> · ${esc(c.adresse)}</span><span class="small">${hhmm(c.heure_debut)}–${hhmm(c.heure_fin)}</span></button>`).join('')}</div>
+      <div class="f" style="margin-top:14px"><div class="two"><label><span class="fl" style="margin:0 0 8px">Commencé</span><input class="in" type="time" id="hd" value="${hhmm(cs[0].heure_debut)}"></label>
+      <label><span class="fl" style="margin:0 0 8px">Terminé</span><input class="in" type="time" id="hf" value="${hhmm(cs[0].heure_fin)}"></label></div></div>
+      <div class="small" style="margin-top:12px">Marquée « ajoutée par l'admin ». Elle compte tout de suite.</div>
+      <button class="btn" style="margin-top:16px" id="save">Ajouter l'heure</button>`, sh => {
+      sh.querySelector('#hc').onclick = ev => { const b = ev.target.closest('[data-c]'); if (!b) return; cid = b.dataset.c; const c = S.chantier(cid);
+        sh.querySelectorAll('#hc .opt').forEach(x => x.classList.toggle('on', x === b)); sh.querySelector('#hd').value = hhmm(c.heure_debut); sh.querySelector('#hf').value = hhmm(c.heure_fin); };
+      sh.querySelector('#save').onclick = () => { const c = S.chantier(cid);
+        const mk = v => v ? at(c.date, v) : null; const d = mk(sh.querySelector('#hd').value), f = mk(sh.querySelector('#hf').value);
+        if (!d || !f) return toast('Mets une heure de début et de fin', false); if (f <= d) return toast('La fin doit être après le début', false);
+        if (f > now()) return toast("Cette heure n'est pas encore passée", false);
+        S.ajouterPointage(cid, d, f, "Ajoutée par l'admin", id); closeSheet(); render(); toast(`Heure ajoutée pour ${e.prenom}`); };
+    });
+  }
+  async function changerStatut(id, v) {
+    const m = S.membres().find(x => x.id === id); if (!m) return;
+    if (v === 'desactive' && !(await ask(`Couper l'accès de ${m.prenom} ?`, `${esc(m.prenom)} ne pourra plus se connecter. Ses heures, photos et notes restent, et tu pourras le réactiver.`, 'Désactiver', { danger: true }))) return;
+    if (v === 'refuse' && !(await ask(`Refuser ${m.prenom} ?`, 'Sa demande est refusée : pas d\'accès à l\'app.', 'Refuser', { danger: true }))) return;
+    S.setStatut(m.id, v); render(); toast(v === 'actif' ? `${m.prenom} fait partie de l'équipe` : 'C\'est fait');
+  }
+  function sheetSuppr(id) {
+    const e = S.employe(id); const mot = String(e.prenom).toUpperCase();
+    const h = somme(S.tousPointages().filter(p => p.employe_id === id && p.debut >= m1()));
+    const np = S.tousChantiers().reduce((s, c) => s + S.photos(c.id).filter(p => p.employe_id === id).length, 0);
+    const norm = s => String(s).trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    openSheet(`<div class="h2" style="font-size:24px">Supprimer ${esc(e.prenom)} ?</div>
+      <div class="sub" style="font-size:16px;line-height:1.45;margin-top:8px">${esc(e.prenom)} et tout son historique sont effacés pour de bon : ${dur(h)} en ${MOIS[new Date().getMonth()]}, ${np} photo${np > 1 ? 's' : ''}, ses notes. Pour confirmer, écris <b>${esc(mot)}</b>.</div>
+      <input class="in" id="sx" autocomplete="off" autocapitalize="characters" placeholder="${esc(mot)}" style="margin-top:16px">
+      <div class="row2" style="margin-top:16px"><button class="btn light" data-close>Garder</button><button class="btn redbg" id="ok" disabled style="opacity:.45">Supprimer</button></div>`, sh => {
+      const ok = sh.querySelector('#ok'); const inp = sh.querySelector('#sx');
+      inp.oninput = () => { const v = norm(inp.value) === norm(mot); ok.disabled = !v; ok.style.opacity = v ? 1 : .45; };
+      ok.onclick = async () => { ok.disabled = true; ok.textContent = 'Suppression…';
+        try { await S.supprimerMembre(id); closeSheet(); if (/^#\/membre\//.test(location.hash)) location.hash = '#/equipe'; else render(); toast(`${e.prenom} est supprimé`); }
+        catch (er) { closeSheet(); toast(/réseau/.test(er.message) ? er.message : /supprimer_membre|PGRST202|404/.test(er.message) ? 'Il manque le réglage SQL 6 dans Supabase.' : "La suppression n'a pas marché. Réessaie.", false); } };
+    });
+  }
+
+  // ---------- RÉGLAGES : une page + sous-pages, tout s'enregistre tout de suite ----------
+  const TXT_INVITE = 'Voici l\'app de l\'équipe Malo Nettoyage : ouvre le lien et crée ton compte.';
+  const NOTIFS = [['membre', 'Nouveau membre', "Quelqu'un attend ton accord", true], ['souci', 'Souci signalé', 'Un employé signale une casse ou un problème', true], ['heure', 'Heure corrigée', 'Une heure attend ta validation', true],
+    ['retard', "Personne n'a commencé", "15 min après l'heure prévue", true], ['fini', 'Chantier terminé', "Chaque fois qu'un chantier est fini", false], ['soir', 'Résumé du soir', 'À 19:00 : heures du jour, soucis, photos', false]];
+  const notifOn = (pr, k, def) => pr['a_' + k] == null ? def : !!pr['a_' + k];
+  const chevV = v => `<span class="v">${v ? esc(v) + ' ' : ''}${I.chev.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px"')}</span>`;
+  const lnR = (go, t, v) => `<button class="li" data-go="${go}"><span>${t}</span>${chevV(v)}</button>`;
+  const swR = (act, k, t, d, on) => `<button class="li" data-act="${act}" data-k="${k}"><span>${t}${d ? `<br><span class="small" style="font-size:14px">${d}</span>` : ''}</span><span class="sw ${on ? 'on' : ''}"></span></button>`;
+  const listeR = (l, items) => `${items.map((x, i) => `<div class="lrow"><span class="lt">${esc(x)}</span>
+      <button class="more" data-act="lmv" data-l="${l}" data-i="${i}" data-d="-1" aria-label="Monter">${I.upd}</button><button class="more" data-act="lmv" data-l="${l}" data-i="${i}" data-d="1" aria-label="Descendre">${I.down}</button><button class="more" data-act="ldel" data-l="${l}" data-i="${i}" aria-label="Retirer">${I.x}</button></div>`).join('')}
+    <div class="box" style="margin-top:12px;display:flex;gap:10px"><input class="in" id="ladd-${l}" placeholder="${l === 'pieces' ? 'Ex. Cave' : 'Ex. Batterie vide'}"><button class="round green" style="width:60px;height:60px" data-act="ladd" data-l="${l}" aria-label="Ajouter">${I.plus}</button></div>`;
+  function vReglages(sub) {
+    const me = S.moi(); const pr = S.prefs(); const rg = S.reglages();
+    const page = (titre, soustitre, corps) => `<div class="scr"><div class="topbar">${backBtn('#/reglages')}</div><div class="h1">${titre}</div>${soustitre ? `<div class="sub">${soustitre}</div>` : ''}${corps}
+      <div class="small" style="text-align:center;margin-top:24px">Chaque changement est enregistré tout de suite.</div></div>`;
+    if (sub === 'profil') return page('Entreprise et profil', '', `<span class="fl">Nom de l'entreprise</span><input class="in" data-set="reg:entreprise" value="${esc(rg.entreprise)}">
+      <span class="fl">Ton prénom</span><input class="in" data-set="moi:prenom" value="${esc(me.prenom)}"><span class="fl">Ton téléphone</span><input class="in" type="tel" data-set="moi:telephone" value="${esc(me.telephone || '')}" placeholder="Facultatif">`);
+    if (sub === 'defaut') return page('Valeurs par défaut', 'Déjà remplies quand tu crées un chantier.', `<span class="fl">NPA et ville</span><input class="in" data-set="pref:ville" value="${esc(pr.ville || '1530 Payerne')}">
+      <div class="f"><div class="two"><label><span class="fl">Début</span><input class="in" type="time" data-set="pref:hd" value="${esc(pr.hd || '08:00')}"></label><label><span class="fl">Fin</span><input class="in" type="time" data-set="pref:hf" value="${esc(pr.hf || '12:00')}"></label></div></div>`);
+    if (sub === 'pieces') return page('Pièces pour les photos', 'Proposées à l\'équipe quand elle prend une photo.', `<div style="margin-top:14px">${listeR('pieces', rg.pieces)}</div>`);
+    if (sub === 'corrections') return page("Corrections d'heures", 'Quand un employé a oublié de pointer.', `<div style="margin-top:14px">${swR('rtog', 'corrPeut', 'Les employés peuvent corriger', 'Depuis la fiche du chantier', rg.corrPeut)}${swR('rtog', 'corrValide', 'Je valide chaque correction', 'Sinon elle compte tout de suite', rg.corrValide)}</div>
+      <div class="lab nb">Jusqu'à combien de jours après</div><div class="chips wrap eq">${[1, 3, 7, 30].map(n => `<button class="chip ${rg.corrDelai === n ? 'on' : ''}" data-act="rdelai" data-v="${n}">${n} jour${n > 1 ? 's' : ''}</button>`).join('')}</div>
+      <div class="lab">Raisons proposées</div>${listeR('raisons', rg.raisons)}`);
+    if (sub === 'invitation') return page("Message d'invitation", 'Envoyé avec le lien de l\'app quand tu touches « Inviter ».', `<textarea class="in" rows="4" style="margin-top:16px" data-set="pref:invite">${esc(pr.invite || TXT_INVITE)}</textarea>`);
+    if (sub === 'rappel') return page('Rappel aux employés', 'La veille de chaque chantier.', `<div style="margin-top:14px">${swR('rtog', 'rappelOn', 'Envoyer un rappel la veille', '', rg.rappelOn)}</div>
+      <span class="fl">À quelle heure</span><input class="in" type="time" data-set="reg:rappel" value="${esc(rg.rappel)}">
+      <div class="warn" style="margin-top:16px">Les rappels partiront quand les notifications seront en place, dans une prochaine version. Ton choix est déjà gardé.</div>`);
+    if (sub === 'notifs') return page('Mes notifications', 'Ce qui fait sonner ton téléphone.', `<div style="margin-top:14px">${NOTIFS.map(([k, t, d, def]) => swR('anotif', k, t, d, notifOn(pr, k, def))).join('')}</div>
+      <div class="small" style="margin-top:14px;font-size:14px">Les notifications arrivent dans une prochaine version : tes choix sont déjà gardés. Sur iPhone, elles marcheront si l'app est ajoutée à l'écran d'accueil.</div>`);
+    const nOn = NOTIFS.filter(([k, , , def]) => notifOn(pr, k, def)).length;
+    return `<div class="scr"><div class="topbar">${backBtn('#/equipe')}</div><div class="h1">Réglages</div>
+      <button class="ent" data-go="#/reglages/profil"><span class="lg">${esc((rg.entreprise || 'M').charAt(0).toUpperCase())}</span><span class="mt"><b>${esc(rg.entreprise)}</b><small>${esc(me.prenom)} · admin · nom, profil</small></span><span class="chev">${I.chev}</span></button>
+      <div class="lab">Chantiers</div><div>${lnR('#/services', 'Services et checklists', `${S.services().length} services`)}${lnR('#/reglages/defaut', 'Valeurs par défaut', `${String(pr.ville || '1530 Payerne').replace(/^\d+\s*/, '')} · ${pr.hd || '08:00'}`)}${lnR('#/reglages/pieces', 'Pièces pour les photos', `${rg.pieces.length} pièces`)}</div>
+      <div class="lab">Heures</div><div>${lnR('#/reglages/corrections', "Corrections d'heures", !rg.corrPeut ? 'fermées' : `${rg.corrValide ? 'je valide' : 'sans validation'} · ${rg.corrDelai} jour${rg.corrDelai > 1 ? 's' : ''}`)}<button class="li" data-act="export"><span>Exporter le mois</span>${chevV('sans montant')}</button></div>
+      <div class="lab">Équipe</div><div>${lnR('#/reglages/invitation', "Message d'invitation")}${lnR('#/reglages/rappel', 'Rappel aux employés', rg.rappelOn ? `la veille à ${rg.rappel}` : 'éteint')}</div>
+      <div class="lab">Notifications</div><div>${lnR('#/reglages/notifs', 'Mes notifications', `${nOn} sur ${NOTIFS.length}`)}</div>
+      <div class="lab">L'app</div><div>${envoiLi()}<button class="li" data-act="langue"><span>Langue de l'app</span>${chevV('Français')}</button>${lnR('#/installer', "Aide à l'installation")}
+      ${S.mode === 'demo' ? '<button class="li" data-act="reset"><span>Recommencer la démo</span></button>' : '<button class="li" data-act="logout"><span class="red" style="font-weight:600">Se déconnecter</span></button>'}</div>
+      <div class="small" style="text-align:center;margin-top:24px">Chaque changement est enregistré tout de suite.</div></div>`;
+  }
+  // export du mois : un tableau d'heures, jamais de montant
+  function sheetExport() {
+    const all = S.tousPointages(); const mois = [...new Set([cleMois(new Date())].concat(all.map(p => cleMois(new Date(p.debut)))))].sort().reverse();
+    let k = mois[0];
+    openSheet(`<div class="sh"><div class="h2" style="font-size:26px">Exporter le mois</div><button class="cancel" data-close>Annuler</button></div>
+      <div class="sub">Un tableau des heures par personne et par chantier, sans aucun montant. S'ouvre dans Excel ou Numbers.</div>
+      <div class="chips wrap" id="xm">${mois.map(m => `<button class="chip ${m === k ? 'on' : ''}" data-v="${m}">${nomMois(m)}</button>`).join('')}</div>
+      <button class="btn" style="margin-top:20px" id="go">${I.share}Télécharger</button>`, sh => {
+      sh.querySelector('#xm').onclick = ev => { const b = ev.target.closest('[data-v]'); if (!b) return; k = b.dataset.v; sh.querySelectorAll('#xm .chip').forEach(x => x.classList.toggle('on', x === b)); };
+      sh.querySelector('#go').onclick = () => {
+        const [a, b] = bornes(k); const q = all.filter(p => p.debut >= a && p.debut < b && p.fin).sort((x, y) => String(S.employe(x.employe_id).prenom).localeCompare(S.employe(y.employe_id).prenom) || x.debut - y.debut);
+        const cel = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+        const lignes = [['Prénom', 'Date', 'Chantier', 'Ville', 'Service', 'Début', 'Fin', 'Durée', 'Corrigée']].concat(q.map(p => { const c = chOf(p) || {}; const m = Math.round(lenP(p) / 60000);
+          return [S.employe(p.employe_id).prenom, ddmm(p.debut) + '.' + new Date(p.debut).getFullYear(), c.adresse || '', String(c.npa_ville || '').replace(/^\d+\s*/, ''), c.service ? svc(c).nom : '', clock(p.debut), clock(p.fin), `${Math.floor(m / 60)}:${pad(m % 60)}`, p.corrige ? 'oui' : '']; }));
+        const blob = new Blob(['﻿' + lignes.map(l => l.map(cel).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const u = URL.createObjectURL(blob); const x = document.createElement('a'); x.href = u; x.download = `heures-${nomMois(k).toLowerCase().replace(/\s+/g, '-')}${/\d{4}/.test(nomMois(k)) ? '' : '-' + k.slice(0, 4)}.csv`;
+        document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); closeSheet(); toast(q.length ? 'Tableau téléchargé' : 'Tableau téléchargé (vide)');
+      };
+    });
   }
 
   // ---------- CONNEXION ----------
+  const oeil = svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
+  const mdpIn = (id, ac, ph) => `<div class="pw"><input class="in" type="password" id="${id}" autocomplete="${ac}" placeholder="${ph || ''}" required><button type="button" class="eye" data-act="oeil" data-for="${id}" aria-label="Afficher le mot de passe">${oeil}</button></div>`;
+  let mailOublie = '';
   function vLogin(err) {
     return `<div class="scr login"><div class="logo">M</div>
       <div class="h1" style="margin-top:22px">Malo · équipe</div><div class="sub" style="font-size:16px">Connecte-toi, ou crée ton compte si tu es nouveau.</div>
       ${window.MALO_SANS_STOCKAGE ? '<div class="warn" style="margin-top:14px">Ton téléphone bloque l\'enregistrement : l\'app marche, mais il faudra te reconnecter à chaque ouverture. Pour l\'éviter, autorise les cookies pour ce site dans les réglages.</div>' : ''}
-      <form id="lg" class="f" style="margin-top:22px"><input class="in" type="email" id="le" autocomplete="username" placeholder="E-mail" required>
-      <input class="in" type="password" id="lp" autocomplete="current-password" placeholder="Mot de passe" required>
+      <form id="lg" class="loginf"><span class="fl">E-mail</span><input class="in" type="email" id="le" autocomplete="username" value="${esc(mailOublie)}" required>
+      <span class="fl">Mot de passe</span>${mdpIn('lp', 'current-password')}
+      <div style="text-align:right"><button type="button" class="lien" data-act="go" data-to="#/oublie">Mot de passe oublié ?</button></div>
       ${err ? `<div class="err">${esc(err)}</div>` : ''}
-      <button class="btn" type="submit">Se connecter</button></form>
-      <div class="sub" style="text-align:center;margin-top:26px">Nouveau dans l'équipe ?</div>
-      <button class="btn light" style="margin-top:10px" data-act="go" data-to="#/inscription">Créer mon compte</button></div>`;
+      <div class="bas"><button class="btn" type="submit">Se connecter</button>
+      <button type="button" class="txtbtn" style="color:var(--green)" data-act="go" data-to="#/inscription">Créer mon compte</button></div></form></div>`;
+  }
+  function vOublie(err) {
+    return `<div class="scr login"><div class="topbar"><button class="round" data-act="go" data-to="#/" aria-label="Retour">${I.back}</button></div>
+      <div class="h1">Mot de passe oublié</div><div class="sub" style="font-size:16px;line-height:1.45">Écris ton e-mail. Tu reçois un lien pour choisir un nouveau mot de passe.</div>
+      <form id="oub" class="loginf"><span class="fl">E-mail</span><input class="in" type="email" id="oe" autocomplete="username" value="${esc(mailOublie)}" required>
+      ${err ? `<div class="err">${esc(err)}</div>` : ''}<div class="bas"><button class="btn" type="submit">Recevoir le lien</button></div></form></div>`;
+  }
+  let renvoiA = 0;
+  function vEnvoye() {
+    const att = Math.max(0, Math.ceil((renvoiA - Date.now()) / 1000));
+    if (att) setTimeout(() => { if (location.hash === '#/envoye') render(); }, 1000);
+    return `<div class="scr login"><div class="round" style="width:72px;height:72px;background:var(--green-soft);color:var(--green)">${I.check}</div>
+      <div class="h1" style="margin-top:20px">E-mail envoyé</div>
+      <div class="sub" style="font-size:16px;line-height:1.5;margin-top:8px">Si un compte existe pour <b>${esc(mailOublie)}</b>, tu reçois un e-mail avec un lien. Il marche pendant 1 heure. Regarde aussi dans les indésirables.</div>
+      <div class="bas"><button class="btn light" data-act="renvoi" ${att ? 'disabled style="opacity:.5"' : ''}>${att ? `Renvoyer dans ${att} s` : "Renvoyer l'e-mail"}</button>
+      <button class="txtbtn" style="color:var(--green)" data-act="go" data-to="#/">Retour à la connexion</button></div></div>`;
+  }
+  function vNouveauMdp(err) {
+    const r = S.recuperation();
+    if (r.err) return `<div class="scr login"><div class="logo">M</div><div class="h1" style="margin-top:22px">Lien expiré</div>
+      <div class="sub" style="font-size:16px;line-height:1.5;margin-top:8px">Ce lien ne marche plus : il est valable 1 heure et une seule fois. Demande un nouveau lien.</div>
+      <div class="bas"><button class="btn" data-act="nvlien">Recevoir un nouveau lien</button></div></div>`;
+    return `<div class="scr login"><div class="logo">M</div><div class="h1" style="margin-top:22px">Nouveau mot de passe</div>${r.email ? `<div class="sub" style="font-size:16px">Pour ${esc(r.email)}</div>` : ''}
+      <form id="nmdp" class="loginf"><span class="fl">Nouveau mot de passe</span>${mdpIn('n1', 'new-password')}
+      <div class="regle" id="r1">${I.check}8 caractères ou plus</div>
+      <span class="fl">Encore une fois</span>${mdpIn('n2', 'new-password')}<div class="regle" id="r2">${I.check}Les deux sont identiques</div>
+      ${err ? `<div class="err">${esc(err)}</div>` : ''}<div class="bas"><button class="btn" type="submit">Enregistrer et me connecter</button></div></form></div>`;
   }
   function vInscription(err) {
     return `<div class="scr login" style="padding-top:calc(22px + var(--safe-t))"><div class="topbar"><button class="round" data-act="go" data-to="#/" aria-label="Retour">${I.back}</button></div>
-      <div class="h1">Créer mon compte</div><div class="sub" style="font-size:16px">Le patron reçoit ta demande et l'accepte. Ensuite tu vois tes chantiers.</div>
+      <div class="h1">Créer mon compte</div><div class="sub" style="font-size:16px">L'admin reçoit ta demande et l'accepte. Ensuite tu vois tes chantiers.</div>
       <form id="ins" class="f" style="margin-top:22px"><input class="in" id="ip" autocomplete="given-name" placeholder="Prénom" required>
       <input class="in" type="email" id="ie" autocomplete="username" placeholder="E-mail" required>
       <input class="in" type="tel" id="it" autocomplete="tel" placeholder="Téléphone (facultatif)">
@@ -781,14 +1167,15 @@
   function vPasActive() {
     const st = S.statut && S.statut(); const coupe = st === 'desactive' || st === 'refuse';
     return `<div class="scr login"><div class="round" style="width:72px;height:72px;background:${coupe ? 'var(--red-soft)' : 'var(--green-soft)'};color:${coupe ? 'var(--red)' : 'var(--green)'}">${coupe ? I.x : I.clock}</div>
-      <div class="h1" style="margin-top:20px">${coupe ? 'Accès coupé' : 'Demande envoyée'}</div><div class="sub" style="margin-top:8px;font-size:16px;line-height:1.5">${coupe ? 'Ton accès à l\'app d\'équipe a été coupé par le patron.' : `Le patron doit accepter ton compte (${esc(S.email())}). Reviens ici ensuite : tes chantiers apparaîtront.`}</div>
+      <div class="h1" style="margin-top:20px">${coupe ? 'Accès coupé' : 'Demande envoyée'}</div><div class="sub" style="margin-top:8px;font-size:16px;line-height:1.5">${coupe ? 'Ton accès à l\'app d\'équipe a été coupé par l\'admin.' : `L'admin doit accepter ton compte (${esc(S.email())}). Reviens ici ensuite : tes chantiers apparaîtront.`}</div>
       <button class="btn" style="margin-top:26px" data-act="resync">Réessayer</button><button class="txtbtn red" style="margin-top:10px" data-act="logout">Se déconnecter</button></div>`;
   }
 
   // ---------- ROUTAGE ----------
   async function render() {
     clearInterval(timer);
-    if (S.needsLogin && S.needsLogin()) { $app.innerHTML = location.hash === '#/inscription' ? vInscription() : vLogin(); return; }
+    if (S.recuperation && S.recuperation()) { $app.innerHTML = vNouveauMdp(); return; }
+    if (S.needsLogin && S.needsLogin()) { const h = location.hash; $app.innerHTML = h === '#/inscription' ? vInscription() : h === '#/oublie' ? vOublie() : h === '#/envoye' && mailOublie ? vEnvoye() : vLogin(); return; }
     if (S.enregistre && S.synchro() && !S.enregistre()) { $app.innerHTML = vPasActive(); return; }
     const p = location.hash.replace(/^#\/?/, '').split('/');
     let html;
@@ -800,10 +1187,13 @@
       else if (p[0] === 'planning') html = vPlanning();
       else if (p[0] === 'heures') html = vPHeures();
       else if (p[0] === 'equipe') html = vEquipe();
+      else if (p[0] === 'membre' && p[2] === 'photos') html = vMPhotos(p[1]);
       else if (p[0] === 'membre') html = vMembre(p[1]);
+      else if (p[0] === 'acces') html = vAcces();
       else if (p[0] === 'services') html = vServices();
       else if (p[0] === 'service') html = vService(decodeURIComponent(p[1] || ''));
       else if (p[0] === 'installer') html = vInstaller();
+      else if (p[0] === 'reglages') html = vReglages(p[1]);
       else html = vPJour();
     } else {
       if (p[0] === 'heures') html = vHeures();
@@ -826,6 +1216,7 @@
     if (!/^#\/(nouveau|services|service\/|c\/[^/]+\/modifier)/.test(h)) draft = null;
     void base; window.scrollTo(0, 0); closeSheet(); document.querySelectorAll('.lightbox').forEach(x => x.remove()); render();
   });
+  window.addEventListener('store-change', () => { genAuto(); });
   window.addEventListener('store-change', () => { if (!document.querySelector('.sheet,.lightbox') && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) render(); });
   window.addEventListener('online', render); window.addEventListener('offline', render);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('.sheet')) render(); });
@@ -836,8 +1227,12 @@
     if (b.tagName === 'INPUT') return;
     const a = b.dataset.act; const id = b.dataset.id;
     if (a === 'back') retour(b.dataset.def);
-    else if (a === 'go') location.hash = b.dataset.to;
-    else if (a === 'pv') { pv = b.dataset.v; render(); }
+    else if (a === 'go') { const f = document.getElementById('le') || document.getElementById('oe'); if (f && f.value) mailOublie = f.value.trim(); location.hash = b.dataset.to; if (S.needsLogin && S.needsLogin()) render(); }
+    else if (a === 'oeil') { const i = document.getElementById(b.dataset.for); i.type = i.type === 'password' ? 'text' : 'password'; b.classList.toggle('on', i.type === 'text'); }
+    else if (a === 'renvoi') { if (Date.now() < renvoiA) return; try { await S.motDePasseOublie(mailOublie); renvoiA = Date.now() + 60000; toast('E-mail renvoyé'); render(); } catch (er) { toast(er.message, false); } }
+    else if (a === 'nvlien') { location.replace(location.pathname + location.search + '#/oublie'); location.reload(); }
+    else if (a === 'pv') { pv = b.dataset.v; hSem = 4; render(); }
+    else if (a === 'hplus') { hSem += 4; render(); }
     else if (a === 'iti') sheetIti(S.chantier(id));
     else if (a === 'commencer') commencer(id);
     else if (a === 'terminer') terminer(id);
@@ -854,7 +1249,8 @@
     else if (a === 'ppiece') { phPiece = b.dataset.v; render(); }
     else if (a === 'phdone') { fSec = 'photos'; fCid = id; retour('#/c/' + id); }
     else if (a === 'photo') lightbox(b.dataset.p);
-    else if (a === 'hwk') { hOff += Number(b.dataset.d); render(); }
+    else if (a === 'hmois') { hMois = b.dataset.v; render(); }
+    else if (a === 'oubli') sheetOubli();
     else if (a === 'pref') { const k = b.dataset.k; S.setPref(k, !S.prefs()[k]); render(); }
     else if (a === 'toutlu') { S.toutLu(); render(); }
     else if (a === 'notifs') toast(S.mode === 'demo' ? 'Les notifications marcheront avec le vrai compte.' : 'Bientôt : les notifications arrivent dans une prochaine version.', false);
@@ -865,28 +1261,38 @@
     else if (a === 'resync') { await S.sync(); render(); }
     else if (a === 'reset') { if (await ask('Recommencer la démo ?', 'Les chantiers fictifs reviennent comme au début.', 'Recommencer')) { await S.reset(); openRooms = {}; lastShot = null; pv = null; location.hash = '#/'; render(); } }
     // patron
-    else if (a === 'hgo') { const t = Number(b.dataset.t); phOff = Math.round((monday(new Date(t)) - monday(new Date())) / (7 * 864e5)); location.hash = '#/heures'; }
-    else if (a === 'phwk') { phOff += Number(b.dataset.d); render(); }
+    else if (a === 'hgo') { const t = Number(b.dataset.t); phMois = cleMois(new Date(t)); phSem = monday(new Date(t)).getTime(); location.hash = '#/heures'; }
+    else if (a === 'phsem') { phSem = Number(b.dataset.v); render(); }
+    else if (a === 'jour') sheetJour(b.dataset.e, b.dataset.d);
+    else if (a === 'mmenu') sheetMMenu(id);
+    else if (a === 'mmois') { mMois = b.dataset.v; mVoir = false; render(); }
+    else if (a === 'mvoir') { mVoir = true; render(); }
+    else if (a === 'mpfilt') { mpFilt = b.dataset.v; render(); }
+    else if (a === 'rtog') { const k = b.dataset.k; S.setReglage(k, !S.reglages()[k]); render(); }
+    else if (a === 'rdelai') { S.setReglage('corrDelai', Number(b.dataset.v)); render(); }
+    else if (a === 'anotif') { const k = b.dataset.k; const d = NOTIFS.find(n => n[0] === k); S.setPref('a_' + k, !notifOn(S.prefs(), k, d[3])); render(); }
+    else if (a === 'lmv') { const l = b.dataset.l; const L = S.reglages()[l].slice(); const i = Number(b.dataset.i), j = i + Number(b.dataset.d); if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; S.setReglage(l, L); render(); }
+    else if (a === 'ldel') { const l = b.dataset.l; const L = S.reglages()[l].slice(); if (L.length <= 1) return toast('Garde au moins une ligne', false); L.splice(Number(b.dataset.i), 1); S.setReglage(l, L); render(); }
+    else if (a === 'ladd') { const l = b.dataset.l; const inp = document.getElementById('ladd-' + l); const v = (inp.value || '').trim(); if (!v) return toast('Écris d\'abord le nom', false); const L = S.reglages()[l].slice(); if (L.some(x => x.toLowerCase() === v.toLowerCase())) return toast('Déjà dans la liste', false); L.push(v); S.setReglage(l, L); render(); toast('Ajouté'); }
+    else if (a === 'export') sheetExport();
+    else if (a === 'langue') toast('Seulement en français pour l\'instant', false);
     else if (a === 'verif') { const ok = b.dataset.v === '1'; if (!ok && !(await ask('Refuser cette correction ?', "L'heure d'avant revient et l'employé est prévenu.", 'Refuser', { danger: true }))) return; S.verifier(b.dataset.p, ok); render(); toast(ok ? 'Heure acceptée' : 'Heure refusée'); }
     else if (a === 'pfilt') { pFilt = b.dataset.v; render(); }
     else if (a === 'equipe') sheetEquipe(id);
     else if (a === 'suppr') supprimer(id);
+    else if (a === 'fjour') { b.classList.toggle('on'); const r = document.getElementById('f-resume'); if (r) r.innerHTML = resumeAbo(readForm(null)); }
+    else if (a === 'fsansfin') { const au = document.getElementById('f-au'); b.classList.remove('on'); b.style.display = 'none'; au.style.display = ''; au.value = au.value || S.iso(S.addDays(new Date(), 90)); }
+    else if (a === 'aboarret') { const c = S.chantier(id); sheetArret(S.abonnements().find(x => x.id === c.abonnement_id), c.date); }
+    else if (a === 'fsvc' && !document.querySelector('[data-act="fsave"]').dataset.id && (abo({ service: b.dataset.v }) || document.getElementById('f-jours'))) { draft = Object.assign(readForm(null), { id: null, service: b.dataset.v }); if (!abo({ service: b.dataset.v })) delete draft.jours; render(); }
     else if (a === 'fsvc') { document.querySelectorAll('#f-svc .chip:not(.add)').forEach(x => x.classList.toggle('on', x === b)); const r = document.getElementById('f-ckrow'); if (r && (r.innerHTML || !document.querySelector('[data-act="fsave"]').dataset.id)) r.innerHTML = ckRow(svc(b.dataset.v), true); }
-    else if (a === 'fqui') { b.classList.toggle('on'); b.innerHTML = (b.classList.contains('on') ? I.check : '') + esc(S.employe(b.dataset.v).prenom); }
+    else if (a === 'fqui') { b.classList.toggle('on'); b.innerHTML = (b.classList.contains('on') ? I.check : '') + esc(S.employe(b.dataset.v).prenom); const r = document.getElementById('f-resume'); if (r) r.innerHTML = resumeAbo(readForm(null)); }
     else if (a === 'ftg') { const s = document.getElementById('f-ck'); if (s) s.classList.toggle('on'); }
     else if (a === 'fsave') saveForm(id);
     else if (a === 'fservices') { draft = readForm(id || null); draft.id = id || null; location.hash = '#/services'; }
     else if (a === 'fcancel') { const v = readForm(id); const c = id ? S.chantier(id) : null; const sale = c ? (v.adresse !== c.adresse || v.date !== c.date || v.heure_debut !== hhmm(c.heure_debut) || v.heure_fin !== hhmm(c.heure_fin)) : (v.adresse || v.a_ne_pas_faire.length || v.consignes || v.equipe.length);
       if (sale && !(await ask('Quitter sans enregistrer ?', 'Ce que tu as écrit sera perdu.', 'Quitter', { non: 'Continuer', danger: true }))) return; draft = null; retour(id ? '#/c/' + id : '#/'); }
-    else if (a === 'delmembre') { const m = S.employe(id);
-      if (!(await ask(`Supprimer ${m.prenom} ?`, `${esc(m.prenom)} disparaît de l'app pour de bon : son compte, <b>ses heures, ses photos et ses notes</b> sont effacés. On ne peut pas revenir en arrière.<br><br>Pour juste couper l'accès, utilise plutôt « Désactiver ».`, 'Supprimer définitivement', { danger: true, non: 'Garder' }))) return;
-      try { await S.supprimerMembre(id); if (/^#\/membre\//.test(location.hash)) location.hash = '#/equipe'; else render(); toast(`${m.prenom} est supprimé`); }
-      catch (er) { toast(/réseau/.test(er.message) ? er.message : /supprimer_membre|PGRST202|404/.test(er.message) ? 'Il manque le réglage SQL 6 dans Supabase.' : "La suppression n'a pas marché. Réessaie.", false); } }
-    else if (a === 'statut') { const m = S.membres().find(x => x.id === id); const v = b.dataset.v;
-      if (v === 'desactive' && !(await ask(`Couper l'accès de ${m.prenom} ?`, `${esc(m.prenom)} ne verra plus rien dans l'app. Tu pourras le réactiver plus tard.`, 'Désactiver', { danger: true }))) return;
-      if (v === 'refuse' && !(await ask(`Refuser ${m.prenom} ?`, 'Sa demande est refusée : pas d\'accès à l\'app.', 'Refuser', { danger: true }))) return;
-      S.setStatut(m.id, v); render(); toast(v === 'actif' ? `${m.prenom} fait partie de l'équipe` : 'C\'est fait'); }
-    else if (a === 'share') { const url = location.origin + location.pathname; const txt = 'Voici l\'app de l\'équipe Malo Nettoyage : ouvre le lien et crée ton compte.';
+    else if (a === 'statut') changerStatut(id, b.dataset.v);
+    else if (a === 'share') { const url = location.origin + location.pathname; const txt = S.prefs().invite || TXT_INVITE;
       if (navigator.share) navigator.share({ title: 'Malo · équipe', text: txt, url }).catch(() => {}); else { try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch (er) { toast(url, false); } } }
     else if (a === 'nvcol') { nvCol = b.dataset.v; document.querySelectorAll('#nsc button').forEach(x => x.classList.toggle('on', x === b)); }
     else if (a === 'nvsvc') { const n = (document.getElementById('ns').value || '').trim(); if (!n) return toast('Écris le nom du service', false);
@@ -900,8 +1306,7 @@
     else if (a === 'svadd') { svKeep(); const pc = (document.getElementById('sv-pc').value || '').trim() || 'Partout'; const lb = (document.getElementById('sv-lb').value || '').trim(); if (!lb) return toast('Écris le point à faire', false); svEdit.checklist.push({ piece: pc, libelle: lb, aide: null }); svEdit._pc = pc; render(); setTimeout(() => { const x = document.getElementById('sv-lb'); if (x) x.focus(); }, 30); }
     else if (a === 'svsave') { svKeep(); const s = Object.assign({}, svEdit); delete s._pc; S.enregistrerService(s); svEdit = null; toast('Service enregistré'); retour('#/services'); }
     else if (a === 'svoff') { if (!(await ask('Retirer ce service ?', 'Il ne sera plus proposé pour les nouveaux chantiers. Les anciens chantiers le gardent.', 'Retirer', { danger: true }))) return; const s = Object.assign({}, svEdit, { actif: false }); delete s._pc; S.enregistrerService(s); svEdit = null; retour('#/services'); }
-    else if (a === 'mwk') { mOff += Number(b.dataset.d); render(); }
-    else if (a === 'mper') { mPer = b.dataset.v; mOff = 0; render(); }
+    else if (a === 'phmois') { phMois = b.dataset.v; render(); }
   });
   document.addEventListener('submit', async e => {
     if (e.target.id === 'ins') {
@@ -910,14 +1315,43 @@
       catch (err) { $app.innerHTML = vInscription(navigator.onLine ? err.message : 'Pas de réseau. Réessaie quand tu as du réseau.'); }
       return;
     }
+    if (e.target.id === 'oub') {
+      e.preventDefault(); const b = e.target.querySelector('button[type=submit]'); mailOublie = e.target.querySelector('#oe').value.trim(); b.disabled = true; b.textContent = 'Envoi…';
+      try { await S.motDePasseOublie(mailOublie); renvoiA = Date.now() + 60000; location.hash = '#/envoye'; render(); }
+      catch (err) { $app.innerHTML = vOublie(navigator.onLine ? err.message : 'Pas de réseau. Réessaie quand tu as du réseau.'); }
+      return;
+    }
+    if (e.target.id === 'nmdp') {
+      e.preventDefault(); const a1 = e.target.querySelector('#n1').value, a2 = e.target.querySelector('#n2').value;
+      if (a1.length < 8) return toast('8 caractères minimum', false); if (a1 !== a2) return toast('Les deux mots de passe ne sont pas identiques', false);
+      const b = e.target.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Enregistrement…';
+      try { await S.nouveauMotDePasse(a1); location.hash = '#/'; render(); toast('Mot de passe changé'); }
+      catch (err) { $app.innerHTML = S.recuperation() && S.recuperation().err ? vNouveauMdp() : vNouveauMdp(navigator.onLine ? err.message : 'Pas de réseau. Réessaie quand tu as du réseau.'); }
+      return;
+    }
     if (e.target.id !== 'lg') return; e.preventDefault();
-    const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Connexion…';
+    const b = e.target.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Connexion…';
     try { await S.login(e.target.querySelector('#le').value.trim(), e.target.querySelector('#lp').value); location.hash = '#/'; render(); }
     catch (err) { $app.innerHTML = vLogin(/invalid/i.test(err.message) ? 'E-mail ou mot de passe incorrect.' : (navigator.onLine ? err.message : 'Pas de réseau. Réessaie quand tu as du réseau.')); }
   });
-  document.addEventListener('change', e => { const i = e.target; if (i.dataset && i.dataset.act === 'shoot' && i.files[0]) shoot(i.dataset.id, i.files[0]).catch(() => toast('La photo n\'a pas pu être gardée', false)); });
+  document.addEventListener('input', e => { if (!document.getElementById('nmdp')) return; const a1 = document.getElementById('n1').value, a2 = document.getElementById('n2').value;
+    document.getElementById('r1').classList.toggle('ok', a1.length >= 8); document.getElementById('r2').classList.toggle('ok', a1.length >= 8 && a1 === a2); });
+  document.addEventListener('change', e => { const i = e.target;
+    if (/^f-(du|au)$/.test(i.id)) { const r = document.getElementById('f-resume'); if (r) r.innerHTML = resumeAbo(readForm(null)); }
+    if (i.dataset && i.dataset.set) { const [k, f] = i.dataset.set.split(':'); const v = i.value.trim();
+      if (k === 'pref') S.setPref(f, v || null);
+      else if (k === 'reg') { if (!v) return toast('Ce champ ne peut pas être vide', false); S.setReglage(f, v); }
+      else if (k === 'moi') { if (f === 'prenom' && !v) return toast('Écris ton prénom', false); S.majEmploye(S.moi().id, f === 'prenom' ? { prenom: v, initiales: ini(v) } : { [f]: v || null }); }
+      toast('Enregistré'); return; } if (i.dataset && i.dataset.act === 'shoot' && i.files[0]) shoot(i.dataset.id, i.files[0]).catch(() => toast('La photo n\'a pas pu être gardée', false)); });
 
   if (S.mode === 'demo') { const d = document.createElement('div'); d.className = 'demo'; d.textContent = 'DÉMO · CLIENTS FICTIFS'; document.body.appendChild(d); }
-  try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
-  render();
+  // mise à jour toute seule : dès qu'une nouvelle version est en ligne, l'app se recharge
+  try {
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      const had = !!navigator.serviceWorker.controller; let fait = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !fait && !document.querySelector('.sheet')) { fait = true; location.reload(); } });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); }).catch(() => {});
+    }
+  } catch (e) {}
+  render(); setTimeout(genAuto, 1500);
 })();
