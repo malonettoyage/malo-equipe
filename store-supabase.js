@@ -148,14 +148,19 @@
     if (flushing || !auth || !navigator.onLine) return;
     flushing = true;
     try {
-      while (outbox.length) {
-        try { await pushOne(outbox[0]); }
+      let i = 0;
+      while (i < outbox.length) {
+        const o = outbox[i];
+        try { await pushOne(o); }
         catch (e) {
           if (e.logout) throw e;
-          if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) { console.warn('Envoi refusé, ignoré :', e.message); }
-          else throw e; // réseau : on réessaiera plus tard
+          if (e.status && e.status >= 400 && e.status < 500 && e.status !== 401) {
+            // il manque une table ou une colonne au serveur (SQL pas passé) : on garde et on réessaie à la prochaine synchro
+            if (/PGRST20[245]|42703|42P01|23503/.test(e.message)) { console.warn('Gardé, le serveur n\'est pas à jour :', e.message); if (outbox[i] === o) i++; continue; }
+            console.warn('Envoi refusé, ignoré :', e.message);
+          } else throw e; // réseau : on réessaiera plus tard
         }
-        outbox.shift(); saveOut();
+        const j = outbox.indexOf(o); if (j >= 0) outbox.splice(j, 1); saveOut(); // remplacé pendant l'envoi : le plus récent part au tour suivant
       }
     } finally { flushing = false; }
   }
