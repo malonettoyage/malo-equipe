@@ -154,8 +154,8 @@
       body = vJour(cs);
     } else if (pv === 'avenir') {
       const fin = S.iso(S.addDays(new Date(), 14));
-      const cs = S.chantiers().filter(c => c.date > (P ? S.iso(S.addDays(new Date(), -1)) : today()) && c.date <= fin);
-      head = `<div class="top"><div><div class="h1">À venir</div><div class="sub">${P ? "Aujourd'hui et les 14 prochains jours" : 'Les 14 prochains jours'}</div></div>${right}</div>`;
+      const cs = S.chantiers().filter(c => c.date > (P ? S.iso(S.addDays(new Date(), -1)) : today()) && (c.date <= fin || !c.abonnement_id)); // au-delà de 14 jours : tout, sauf les soirs d'abonnement
+      head = `<div class="top"><div><div class="h1">À venir</div><div class="sub">${P ? "Aujourd'hui et tous les prochains chantiers" : 'Tes prochains chantiers'}</div></div>${right}</div>`;
       const days = [...new Set(cs.map(c => c.date))];
       body = days.length ? days.map(d => `<div class="lab">${d === today() ? "Aujourd'hui" : jourL(d)}<span>${cs.filter(c => c.date === d).length}</span></div><div class="list">${cs.filter(c => c.date === d).map(c => row(c, P)).join('')}</div>`).join('')
         : `<div class="empty">${''}<div class="ill">${I.sun}</div><b>Rien de prévu</b><p>${P ? 'Touche + pour créer un chantier.' : 'Si un chantier est ajouté pour toi, il apparaît ici.'}</p></div>`;
