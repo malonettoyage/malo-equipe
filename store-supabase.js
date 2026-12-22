@@ -104,7 +104,7 @@
     db.employes = emp;
     if (ab) db.abonnements = ab.map(a => Object.assign({}, a.data, { id: a.id })).map(a => (outbox.find(o => o.kind === 'abo' && o.id === a.id) || {}).data ? Object.assign(a, outbox.find(o => o.kind === 'abo' && o.id === a.id).data) : a);
     if (rg && rg[0] && !outbox.some(o => o.kind === 'reglages')) db.reglages = rg[0].data || {};
-    db.services = sv && sv.length ? sv : window.MALO_SERVICES_DEFAUT;
+    db.services = sv && sv.length ? sv.map(s => s.nom === 'Extrême / urgence' ? Object.assign(s, { nom: 'Extrême' }) : s) : window.MALO_SERVICES_DEFAUT; // « urgence » : mot pour les clients, pas pour l'équipe
     db.chantiers = ch.map(c => Object.assign(c, { consignes_le: ms(c.consignes_le), heure_debut: c.heure_debut.slice(0, 5), heure_fin: c.heure_fin.slice(0, 5), equipe: c.affectations.map(a => a.employe_id) }));
     const keep = (local, server) => server.concat(local.filter(x => pending.has(x.id) && !server.some(s => s.id === x.id))).map(s => pending.has(s.id) ? (local.find(l => l.id === s.id) || s) : s);
     db.checklist = keep(db.checklist, ck.map(k => Object.assign(k, { le: ms(k.le) })));

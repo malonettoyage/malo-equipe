@@ -143,6 +143,20 @@
 
   // ---------- PLANNING (employé et patron) ----------
   let pv = null; // 'jour' | 'avenir' | 'hist'
+  // choisir plusieurs chantiers pour les supprimer d'un coup (admin)
+  let selC = null; // null = pas en train de choisir
+  const choisis = () => [...(selC || [])].map(id => S.chantier(id)).filter(Boolean);
+  const rowAct = c => selC && patron() ? `data-act="selc" data-id="${c.id}" aria-pressed="${selC.has(c.id)}"` : `data-go="#/c/${c.id}"`;
+  const coche = c => { if (!selC || !patron()) return ''; const on = selC.has(c.id);
+    return `<span style="width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;border:2px solid ${on ? 'var(--red)' : '#C9CCCA'};background:${on ? 'var(--red)' : '#fff'}">${on ? I.check.replace('<svg', '<svg style="width:16px;height:16px"') : ''}</span>`; };
+  const selBar = () => { const n = choisis().length;
+    return `<div class="tabs" style="padding-left:20px;padding-right:20px"><button class="btn redbg" data-act="selsuppr" ${n ? '' : 'disabled style="opacity:.45"'}>${n ? `Supprimer ${n} chantier${n > 1 ? 's' : ''}` : 'Coche les chantiers à supprimer'}</button></div>`; };
+  async function supprimerChoisis() {
+    const l = choisis(); if (!l.length) return; const n = l.length;
+    const nh = l.reduce((t, c) => t + S.tousPointages(c.id).length, 0); const run = l.filter(c => S.tousPointages(c.id).some(p => !p.fin)).length;
+    if (!(await ask(n > 1 ? `Supprimer ces ${n} chantiers ?` : 'Supprimer ce chantier ?', `<div style="max-height:34vh;overflow:auto;color:var(--ink);font-weight:600">${l.map(c => `<div style="padding:4px 0">${esc(c.adresse)} <span class="muted" style="font-weight:500">· ${jourC(c.date)}</span></div>`).join('')}</div><div style="margin-top:12px">Effacé pour tout le monde, avec les <b>photos, notes et heures</b>. On ne peut pas revenir en arrière.</div>${nh ? `<div class="orange" style="margin-top:10px">${nh} pointage${nh > 1 ? 's' : ''} d'heures ${nh > 1 ? 'seront effacés' : 'sera effacé'}${run ? `, dont ${run > 1 ? `${run} chantiers` : 'un chantier'} en cours` : ''}.</div>` : ''}`, 'Supprimer définitivement', { danger: true, non: 'Garder' }))) return;
+    l.forEach(c => S.supprimerChantier(c.id)); selC = null; render(); toast(n > 1 ? `${n} chantiers supprimés` : 'Chantier supprimé');
+  }
   function vPlanning() {
     const P = patron(); if (!pv || (P && pv === 'jour')) pv = P ? 'avenir' : 'jour';
     const segs = (P ? [['avenir', 'À venir'], ['hist', 'Historique']] : [['jour', "Aujourd'hui"], ['avenir', 'À venir'], ['hist', 'Historique']])
@@ -164,9 +178,9 @@
       head = `<div class="top"><div><div class="h1">Historique</div><div class="sub">${P ? 'Les chantiers passés' : 'Tes chantiers passés'}</div></div>${right}</div>`;
       body = vHist(P);
     }
-    return `<div class="scr">${head}<div class="seg">${segs}</div>${body}${offline()}${majTxt()}</div>${mini()}${tabs(P ? 'planning' : '')}`;
+    return `<div class="scr">${head}<div class="seg">${segs}</div>${P && (selC || /class="it"/.test(body)) ? `<div style="display:flex;justify-content:flex-end;margin:8px 0 -14px"><button class="txtbtn" style="width:auto;min-height:44px;padding:0 4px;margin:0;color:var(--${selC ? 'ink' : 'green'});font-weight:700" data-act="selmode">${selC ? 'Annuler' : 'Sélectionner'}</button></div>` : ''}${body}${offline()}${majTxt()}</div>${mini()}${P && selC ? selBar() : tabs(P ? 'planning' : '')}`;
   }
-  const row = (c, P) => `<button class="it" data-go="#/c/${c.id}"><span class="tm">${hhmm(c.heure_debut)}</span><div class="mid"><div class="t">${esc(c.adresse)}</div><div class="d">${svcLabel(c)}&nbsp;· ${durC(c.heure_debut, c.heure_fin)}${P ? ' · ' + esc(noms(c)) : ''}${c.deplace_depuis && c.date >= today() ? '&nbsp;·&nbsp;<b class="orange">déplacé</b>' : ''}</div></div><span class="chev">${I.chev}</span></button>`;
+  const row = (c, P) => `<button class="it" ${rowAct(c)}>${coche(c)}<span class="tm">${hhmm(c.heure_debut)}</span><div class="mid"><div class="t">${esc(c.adresse)}</div><div class="d">${svcLabel(c)}&nbsp;· ${durC(c.heure_debut, c.heure_fin)}${P ? ' · ' + esc(noms(c)) : ''}${c.deplace_depuis && c.date >= today() ? '&nbsp;·&nbsp;<b class="orange">déplacé</b>' : ''}</div></div><span class="chev">${I.chev}</span></button>`;
 
   function vJour(cs) {
     const open = S.pointageOuvert();
@@ -213,7 +227,7 @@
         const p = ps(c); const t = p.reduce((a, x) => a + lenP(x), 0); const ck = S.checklist(c.id); const ok = ck.filter(k => k.etat !== 'a_faire').length; const nph = S.photos(c.id).length;
         const corr = p.some(x => x.corrige); const urg = urgent(c);
         const first = p.length ? Math.min(...p.map(x => x.debut)) : null; const last = p.length && p.every(x => x.fin) ? Math.max(...p.map(x => x.fin)) : null;
-        return `<button class="it" data-go="#/c/${c.id}"><div class="mid"><div class="t">${esc(c.adresse)}</div>
+        return `<button class="it" ${rowAct(c)}>${coche(c)}<div class="mid"><div class="t">${esc(c.adresse)}</div>
           <div class="d">${dotS(c)}${jourC(c.date)} ·&nbsp;${urg ? `<b style="color:#8D4466">${esc(svc(c).nom)}</b>` : esc(svc(c).nom)}${corr ? '&nbsp;· <b class="orange">corrigée</b>' : ''}</div>
           ${(ck.length && ok === ck.length) || nph ? `<div class="d2">${ck.length && ok === ck.length ? `<span class="green" style="font-weight:700">${I.check}${ok}/${ck.length}</span>` : ''}${nph ? `<span>${I.cam}${nph}</span>` : ''}</div>` : ''}</div>
           <div class="r">${p.length ? `<b>${dur(t)}</b><small>${clock(first)} – ${last ? clock(last) : 'en cours'}</small>` : '<small>pas pointé</small>'}</div></button>`;
@@ -796,7 +810,7 @@
       <span class="fl">Nom</span><input class="in" id="sv-nom" value="${esc(s.nom)}">
       <span class="fl">Couleur</span><div class="swatch">${COULEURS.map(cc => `<button style="background:${cc}" class="${s.couleur === cc ? 'on' : ''}" data-act="svcol" data-v="${cc}" aria-label="Couleur"></button>`).join('')}</div>
       <span class="fl">Répétition (facultatif)</span><input class="in" id="sv-rep" value="${esc(s.repetition || '')}" placeholder="Ex. chaque semaine">
-      <button class="li" data-act="svurg" style="margin-top:8px"><span>Heures comptées à part<br><span class="small">Pour l'extrême urgence</span></span><span class="sw ${s.urgence ? 'on' : ''}"></span></button>
+      <button class="li" data-act="svurg" style="margin-top:8px"><span>Heures comptées à part<br><span class="small">Pour les chantiers extrêmes</span></span><span class="sw ${s.urgence ? 'on' : ''}"></span></button>
       <span class="fl">Checklist type · ${s.checklist.length} point${s.checklist.length > 1 ? 's' : ''}</span>
       ${s.checklist.length ? s.checklist.map((k, i) => `<div class="pt" style="padding-left:16px"><div class="lb"><span>${esc(k.libelle)}</span><small class="muted">${esc(k.piece)}</small></div>
         <button class="more" data-act="svmv" data-i="${i}" data-d="-1" aria-label="Monter">${I.upd}</button><button class="more" data-act="svmv" data-i="${i}" data-d="1" aria-label="Descendre">${I.down}</button><button class="more" data-act="svdel" data-i="${i}" aria-label="Enlever" style="color:var(--red)">${I.x}</button></div>`).join('') : '<div class="free" style="padding-top:0">Pas de checklist pour ce service.</div>'}
@@ -1214,6 +1228,7 @@
     if (pile.length > 1 && pile[pile.length - 2] === h) pile.pop(); else pile.push(h);
     const base = r => r.split('/').slice(0, 3).join('/');
     if (!/\/photo$/.test(h)) lastShot = null;
+    selC = null;
     if (!/^#\/service\//.test(h)) svEdit = null;
     if (!/^#\/(nouveau|services|service\/|c\/[^/]+\/modifier)/.test(h)) draft = null;
     void base; window.scrollTo(0, 0); closeSheet(); document.querySelectorAll('.lightbox').forEach(x => x.remove()); render();
@@ -1282,6 +1297,9 @@
     else if (a === 'pfilt') { pFilt = b.dataset.v; render(); }
     else if (a === 'equipe') sheetEquipe(id);
     else if (a === 'suppr') supprimer(id);
+    else if (a === 'selmode') { selC = selC ? null : new Set(); render(); }
+    else if (a === 'selc') { if (selC) { selC.has(id) ? selC.delete(id) : selC.add(id); render(); } }
+    else if (a === 'selsuppr') supprimerChoisis();
     else if (a === 'fjour') { b.classList.toggle('on'); const r = document.getElementById('f-resume'); if (r) r.innerHTML = resumeAbo(readForm(null)); }
     else if (a === 'fsansfin') { const au = document.getElementById('f-au'); b.classList.remove('on'); b.style.display = 'none'; au.style.display = ''; au.value = au.value || S.iso(S.addDays(new Date(), 90)); }
     else if (a === 'aboarret') { const c = S.chantier(id); sheetArret(S.abonnements().find(x => x.id === c.abonnement_id), c.date); }

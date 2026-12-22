@@ -36,7 +36,7 @@ window.MaloIDB = function (nom) {
     { id: 'vitres', nom: 'Vitres', couleur: '#4AA3E0', ordre: 3, urgence: false, repetition: null, actif: true, checklist: [] },
     { id: 'entretien', nom: 'Entretien (abonnement)', couleur: '#8B5CF0', ordre: 4, urgence: false, repetition: 'chaque semaine', actif: true,
       checklist: ck([['Partout', 'Poussière des surfaces'], ['Partout', 'Sols aspirés et lavés'], ['Cuisine', 'Cuisine et évier'], ['Salle de bain', 'Sanitaires'], ['Partout', 'Poubelles vidées'], ['Partout', 'Miroirs et vitres intérieures']]) },
-    { id: 'urgence', nom: 'Extrême / urgence', couleur: '#8D4466', ordre: 5, urgence: true, repetition: null, actif: true, checklist: [] },
+    { id: 'urgence', nom: 'Extrême', couleur: '#8D4466', ordre: 5, urgence: true, repetition: null, actif: true, checklist: [] },
   ];
   // réglages de l'admin partagés avec l'équipe (SQL 7)
   window.MALO_REGLAGES_DEFAUT = { entreprise: 'Malo Nettoyage', pieces: ['Cuisine', 'Salle de bain', 'Salon', 'Chambre', 'Entrée', 'WC'], corrPeut: true, corrValide: true, corrDelai: 7, raisons: ['Oublié de commencer', 'Oublié de terminer', 'Plus de réseau', 'Autre'], rappel: '19:00', rappelOn: false };
