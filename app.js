@@ -74,6 +74,18 @@
   const noms = c => (c.equipe || []).map(id => S.employe(id).prenom).join(', ') || 'personne';
   const nulle = p => p.verif === 'refusee' && !p.debut_avant; // heure ajoutée puis refusée : ne compte pas
   const lenP = p => nulle(p) ? 0 : (p.fin || now()) - p.debut;
+  // paiement, sans montant : l'admin note « payé », l'employé répond « reçu ? »
+  const dtC = v => ddmm(typeof v === 'string' && v.length === 10 ? parseD(v) : new Date(v));
+  const sansPaie = id => (S.reglages().sansPaie || []).includes(id); // pas de question ni d'état de paiement pour cette personne
+  const desaccord = p => !sansPaie(p.employe_id) && !!p.paye_le && p.recu === false && (!p.paye_note_le || p.recu_le > p.paye_note_le); // « pas encore » dit APRÈS que ce soit noté payé
+  const paieDe = (p, moi) => { if (!p.fin || nulle(p) || sansPaie(p.employe_id)) return null;
+    if (p.recu === true) return ['green', `Paiement reçu${p.recu_le ? ' · ' + dtC(p.recu_le) : ''}`];
+    if (desaccord(p)) return ['red', `Noté payé le ${dtC(p.paye_le)} · pas reçu`];
+    if (p.paye_le) return ['orange', `Noté payé le ${dtC(p.paye_le)}${moi ? ' · reçu ?' : ' · pas encore confirmé'}`];
+    if (p.recu === false) return ['orange', 'Paiement pas encore reçu'];
+    return moi ? ['muted', 'Paiement reçu ?'] : null; };
+  const paieAdmin = ps => { const l = ps.map(p => paieDe(p)).filter(Boolean); const r = ['red', 'orange', 'green'].map(k => l.find(x => x[0] === k)).find(Boolean);
+    return r ? `<div class="${r[0]}" style="font-weight:600;font-size:14px;margin-top:4px">${r[1]}</div>` : ''; };
   const mesFinis = c => S.pointages(c.id).filter(p => p.fin && !nulle(p));
   const svcLabel = c => `${dotS(c)}${esc(svc(c).nom)}`;
   const ville = c => esc(String(c.npa_ville || '').replace(/^\d+\s*/, ''));
@@ -238,6 +250,10 @@
 
   // ---------- FICHE CHANTIER (employé) ----------
   let fSec = 'infos', fCid = null, menuPt = null, openRooms = {};
+  // chantier terminé : la même question que dans « Heures »
+  const paieFiche = id => { const l = S.pointages(id).filter(p => paieDe(p, true)).sort((a, b) => a.debut - b.debut);
+    return l.map(p => { const [k, t] = paieDe(p, true);
+      return `<button data-act="paie" data-p="${p.id}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;margin-top:12px;padding:10px 18px;border-radius:18px;background:var(--surf);text-align:left"><span>${l.length > 1 ? `<span class="small" style="display:block">${clock(p.debut)} – ${clock(p.fin)}</span>` : ''}<b class="${k === 'muted' ? '' : k}" style="font-weight:700;font-size:16px">${t}</b></span><span class="muted" style="font-weight:600;font-size:15px;flex:none">${p.recu == null ? 'Répondre' : 'Changer'}</span></button>`; }).join(''); };
   function vFiche(id) {
     const c = S.chantier(id); if (!c) return vPlanning();
     if (fCid !== id) { fCid = id; fSec = 'infos'; openRooms = {}; }
@@ -253,7 +269,7 @@
       ? `<div class="topbar">${backBtn()}</div>
         <div class="fsvc">${svcLabel(c)}</div><div class="ftitle">${esc(c.adresse)}</div>
         <div class="fmeta">${esc(c.npa_ville)}${c.precision_adresse ? ' · ' + esc(c.precision_adresse) : ''}<br>${jourC(c.date)} · ${hhmm(c.heure_debut)} – ${hhmm(c.heure_fin)} · ${esc(avec(c))}</div>
-        <div class="row2" style="margin-top:16px"><button class="btn light mid" data-act="iti" data-id="${id}">${I.nav}Itinéraire</button>${c.contact_tel ? `<a class="btn light mid" href="tel:${esc(c.contact_tel)}">${I.tel}Appeler</a>` : ''}</div>`
+        <div class="row2" style="margin-top:16px"><button class="btn light mid" data-act="iti" data-id="${id}">${I.nav}Itinéraire</button>${c.contact_tel ? `<a class="btn light mid" href="tel:${esc(c.contact_tel)}">${I.tel}Appeler</a>` : ''}</div>${paieFiche(id)}`
       : `<div class="topbar" style="justify-content:flex-start;gap:14px">${backBtn()}<div style="min-width:0"><div style="font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.adresse)}</div><div class="small" style="font-size:15px">${esc(svc(c).nom)} · ${hhmm(c.heure_debut)} – ${hhmm(c.heure_fin)}</div></div></div>`;
     return `<div class="scr foot2">${head}
       <div class="tabsin">${secs.map(([k, t]) => `<button data-act="fsec" data-v="${k}" class="${fSec === k ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -328,7 +344,18 @@
     const reste = S.checklist(id).filter(k => k.etat === 'a_faire').length;
     if (reste && !(await ask('Terminer quand même ?', `Il reste ${reste} point${reste > 1 ? 's' : ''} dans la checklist.`, 'Oui, terminer', { non: 'Pas encore' }))) return;
     const o = S.pointageOuvert(); S.terminer(); bip(false); render();
-    toast(o ? `Chantier terminé · ${dur(now() - o.debut)}` : 'Chantier terminé');
+    if (o && !sansPaie(S.moi().id)) sheetPaie(o.id, true); else toast(o ? `Chantier terminé · ${dur(now() - o.debut)}` : 'Chantier terminé');
+  }
+  // l'heure est déjà enregistrée quand cette fenêtre s'ouvre : on peut la fermer sans répondre
+  function sheetPaie(pid, fini) {
+    const p = S.pointages().find(x => x.id === pid); if (!p || !p.fin) return; const c = chOf(p);
+    openSheet(`${fini ? `<div class="green" style="font-weight:700;display:flex;align-items:center;gap:8px">${I.check.replace('<svg', '<svg style="width:20px;height:20px"')}Chantier terminé · ${dur(lenP(p))}</div>` : ''}
+      <div class="sh" style="${fini ? 'margin-top:10px' : ''}"><div class="h2" style="font-size:26px">Paiement reçu ?</div><button class="cancel" data-close>${fini ? 'Plus tard' : 'Fermer'}</button></div>
+      <div class="sub">${jourC(S.iso(new Date(p.debut)))}${c ? ' · ' + esc(c.adresse) : ''}${p.paye_le ? `<br>L'admin a noté payé le ${dtC(p.paye_le)}.` : ''}</div>
+      <button class="btn" style="margin-top:20px" data-r="1">Oui, reçu</button><button class="btn light" style="margin-top:10px" data-r="0">Pas encore</button>
+      <div class="small" style="margin-top:14px;text-align:center">Tu peux changer ta réponse quand tu veux dans « Heures ».</div>`, sh => {
+      sh.addEventListener('click', ev => { const b = ev.target.closest('[data-r]'); if (!b) return; const oui = b.dataset.r === '1'; S.setRecu(pid, oui); closeSheet(); render(); toast(oui ? 'Noté : paiement reçu' : 'Noté : pas encore reçu'); });
+    });
   }
 
   // ---------- PHOTO APRÈS PHOTO ----------
@@ -485,9 +512,11 @@
       <div class="big" style="${tot ? '' : 'color:#B7BBB8'}">${dur(tot)}</div>${dontAbo(A)}
       ${r.corrPeut !== false ? `<button class="txtlink" style="margin-top:14px" data-act="oubli">${I.plus}Ajouter une heure oubliée</button>` : ''}
       ${groups.length ? groups.map(g => `<div class="lab">Semaine ${weekNo(g.m)} · ${g.k === cw ? 'en cours' : weekLab(g.m)}<b>${dur(somme(g.ps))}</b></div><div class="list">${g.ps.map(p => { const c = chOf(p); const d = new Date(p.debut);
-        return `<button class="it ce" data-go="#/c/${p.chantier_id}"><div class="mid"><div class="t"><b>${JC[d.getDay()]} ${d.getDate()}</b> · <span style="font-weight:500">${clock(p.debut)} – ${p.fin ? clock(p.fin) : 'en cours'}</span></div>
-          <div class="jv" style="font-size:16px">${c ? dotS(c) + (ville(c) || esc(c.adresse)) : 'Chantier supprimé'}${!p.fin ? ' <small class="green" style="font-weight:600;margin-left:6px">· en cours</small>' : p.verif === 'refusee' ? ' <small class="red" style="font-weight:600;margin-left:6px">· refusée</small>' : p.corrige ? ' <small class="orange" style="font-weight:600;margin-left:6px">· corrigée</small>' : c && abo(c) ? ' <small class="muted" style="font-weight:500;margin-left:6px">· abonnement</small>' : ''}</div></div>
-          <div class="r"><b style="font-size:18px">${dur(lenP(p))}</b></div><span class="chev">${I.chev}</span></button>`; }).join('')}</div>`).join('')
+        const pa = paieDe(p, true);
+        return `<div class="it ce" role="button" tabindex="0" data-go="#/c/${p.chantier_id}"><div class="mid"><div class="t"><b>${JC[d.getDay()]} ${d.getDate()}</b> · <span style="font-weight:500">${clock(p.debut)} – ${p.fin ? clock(p.fin) : 'en cours'}</span></div>
+          <div class="jv" style="font-size:16px">${c ? dotS(c) + (ville(c) || esc(c.adresse)) : 'Chantier supprimé'}${!p.fin ? ' <small class="green" style="font-weight:600;margin-left:6px">· en cours</small>' : p.verif === 'refusee' ? ' <small class="red" style="font-weight:600;margin-left:6px">· refusée</small>' : p.corrige ? ' <small class="orange" style="font-weight:600;margin-left:6px">· corrigée</small>' : c && abo(c) ? ' <small class="muted" style="font-weight:500;margin-left:6px">· abonnement</small>' : ''}</div>
+          ${pa ? `<button class="${pa[0]}" data-act="paie" data-p="${p.id}" style="display:inline-flex;align-items:center;min-height:36px;margin-top:8px;padding:6px 14px;border-radius:99px;background:var(--surf);font-weight:600;font-size:14px;text-align:left">${pa[1]}</button>` : ''}</div>
+          <div class="r"><b style="font-size:18px">${dur(lenP(p))}</b></div><span class="chev">${I.chev}</span></div>`; }).join('')}</div>`).join('')
         : `<div class="free" style="margin-top:14px">Pas encore d'heures en ${nomMois(hMois).toLowerCase()}. Elles apparaissent quand tu touches « Commencer ».</div>`}
       ${offline()}</div>${mini()}${tabs('heures')}`;
   }
@@ -560,6 +589,7 @@
       out.push({ ic: I.alert, bg: 'var(--red-soft)', fg: 'var(--red)', t: esc(k ? `${k.libelle} · ${CAT[n.categorie][0].toLowerCase()}` : n.texte.length > 42 ? n.texte.slice(0, 40) + '…' : n.texte), d: `${esc(c.adresse)} · ${esc(S.employe(n.employe_id).prenom)} · ${clock(n.ecrite_le)}`, go: `#/c/${c.id}`, k: 2, t0: n.ecrite_le }); });
     cs.filter(c => parseD(c.date).getTime() >= lim - 864e5).forEach(c => { const sg = S.notes(c.id).filter(n => n.checklist_id).map(n => n.checklist_id);
       S.checklist(c.id).filter(k => k.etat === 'souci' && !sg.includes(k.id)).forEach(k => out.push({ ic: I.alert, bg: 'var(--red-soft)', fg: 'var(--red)', t: `Souci : ${esc(k.libelle)}`, d: `${esc(c.adresse)}${k.par ? ' · ' + esc(S.employe(k.par).prenom) : ''}`, go: `#/c/${c.id}`, k: 2 })); });
+    S.tousPointages().filter(p => p.fin && !nulle(p) && desaccord(p)).forEach(p => { const c = byId(p.chantier_id); out.push({ ic: I.alert, bg: 'var(--red-soft)', fg: 'var(--red)', t: `${esc(S.employe(p.employe_id).prenom)} dit : paiement pas reçu`, d: `Noté payé le ${dtC(p.paye_le)}${c ? ' · ' + esc(c.adresse) : ''}`, go: c ? `#/c/${c.id}` : `#/membre/${p.employe_id}`, k: 2 }); });
     S.tousPointages().filter(aVerifier).forEach(p => out.push({ ic: I.clock, bg: 'var(--orange-soft)', fg: 'var(--orange)', t: `${esc(S.employe(p.employe_id).prenom)} a corrigé une heure`, d: `${jourC(S.iso(new Date(p.debut)))} · ${esc((p.raison_correction || 'corrigée').toLowerCase())}`, act: `data-act="hgo" data-t="${p.debut}"`, k: 3 }));
     return out;
   }
@@ -595,7 +625,7 @@
       <div class="lab">Qui y va · heures<button class="act" data-act="equipe" data-id="${id}">${eq.length ? 'Changer' : 'Choisir'}</button></div>
       ${gens.length ? `<div class="list">${gens.map(eid => { const mine = ps.filter(p => p.employe_id === eid).sort((a, b) => a.debut - b.debut); const o = mine.find(p => !p.fin); const tt = mine.reduce((s, p) => s + lenP(p), 0);
         const d = o ? `depuis ${clock(o.debut)}` : mine.length ? `${clock(mine[0].debut)} – ${clock(mine[mine.length - 1].fin)}${mine.some(nulle) ? ' · <b class="red">refusée</b>' : mine.some(p => p.corrige) ? ' · <b class="orange">corrigée</b>' : ''}` : 'pas encore commencé';
-        return `<button class="it" data-go="#/membre/${eid}">${av(eid)}<div class="mid"><div class="t">${esc(S.employe(eid).prenom)}${eq.includes(eid) ? '' : ' <span class="small">(pas prévu)</span>'}</div><div class="d">${d}</div></div><div class="r"><b>${mine.length ? dur(tt) : ''}</b></div></button>`; }).join('')}</div>`
+        return `<button class="it" data-go="#/membre/${eid}">${av(eid)}<div class="mid"><div class="t">${esc(S.employe(eid).prenom)}${eq.includes(eid) ? '' : ' <span class="small">(pas prévu)</span>'}</div><div class="d">${d}</div>${paieAdmin(mine)}</div><div class="r"><b>${mine.length ? dur(tt) : ''}</b></div></button>`; }).join('')}</div>`
         : `<div class="free">Personne pour l'instant. Touche « Choisir ».</div>`}
       ${ck.length ? `<div class="lab">Checklist · ${ok} sur ${ck.length}<a class="act" href="#/c/${id}/checklist">Tout voir</a></div>
         <div style="margin-top:12px">${pb.concat(na).map(x => { const sg = S.notes(id).find(n => n.checklist_id === x.id);
@@ -896,6 +926,7 @@
         const ck = S.checklist(cid); const ok = ck.filter(k => k.etat !== 'a_faire').length; const sc = ck.filter(k => k.etat === 'souci').length + ns.filter(n => n.categorie && !n.checklist_id).length;
         return `<div class="jb">${h}<div class="jv">${dotS(c)}${ville(c) || esc(c.adresse)}</div><div class="small" style="margin-left:22px">${esc(svc(c).nom)} · ${esc(c.adresse)}</div>
           ${mine.some(nulle) ? '<div class="red" style="font-weight:700;margin-top:6px">heure refusée, pas comptée</div>' : mine.some(p => p.corrige) ? '<div class="orange" style="font-weight:700;margin-top:6px">heure corrigée</div>' : ''}
+          ${paieAdmin(mine)}
           ${ns.map(n => `<div class="quote">« ${esc(n.texte)} »</div>`).join('')}
           ${phs.length ? `<div class="jph">${phs.slice(0, 4).map(p => `<button class="${p.type === 'probleme' ? 'pb' : ''}" data-act="photo" data-p="${p.id}"><img id="g-${p.id}" alt=""><span>${{ avant: 'AV', apres: 'AP', probleme: '!' }[p.type]}</span></button>`).join('')}${phs.length > 4 ? `<span class="plus">+${phs.length - 4}</span>` : ''}</div>` : ''}
           <div class="d2">${ck.length ? `<span class="green" style="font-weight:700">${I.check}checklist ${ok}/${ck.length}</span>` : ''}${sc ? `<b class="red">${sc} souci${sc > 1 ? 's' : ''}</b>` : ''}${ns.length ? '' : '<span>pas de note</span>'}<span>${phs.length ? `${phs.length} photo${phs.length > 1 ? 's' : ''}` : 'pas de photo'}</span></div>
@@ -1009,10 +1040,12 @@
     openSheet(`<div class="sh"><div class="h2" style="font-size:26px">${esc(e.prenom)}</div><button class="cancel" data-close>Fermer</button></div><div style="margin-top:6px">
       ${opt('mo', I.pen, 'Modifier', 'Changer le prénom')}
       ${opt('mh', I.clock, 'Ajouter une heure oubliée', "Pour un chantier où il n'a pas pointé")}
+      ${opt('mp', sansPaie(id) ? I.x : I.check, `Question « Paiement reçu ? » : ${sansPaie(id) ? 'non' : 'oui'}`, sansPaie(id) ? "Rien sur le paiement dans son app. Touche pour changer." : "Posée après chaque chantier. Touche pour changer.", '')}
       ${on ? opt('md', I.ban, "Désactiver l'accès", 'Il ne peut plus se connecter. Ses heures restent.', 'o') : opt('mr', I.check, "Réactiver l'accès", 'Il peut de nouveau se connecter.', 'g')}
       ${opt('ms', I.alert, `Supprimer ${esc(e.prenom)}`, 'Efface tout : heures, photos, notes. Impossible à annuler.', 'r')}</div>`, sh => {
       sh.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; const k = b.dataset.m; closeSheet();
-        if (k === 'mo') sheetMembre(id); else if (k === 'mh') sheetHeureAdmin(id); else if (k === 'md') changerStatut(id, 'desactive'); else if (k === 'mr') changerStatut(id, 'actif'); else if (k === 'ms') sheetSuppr(id); });
+        if (k === 'mp') { const l = S.reglages().sansPaie || []; const oui = !l.includes(id); S.setReglage('sansPaie', oui ? l.concat([id]) : l.filter(x => x !== id)); render(); toast(oui ? `Question enlevée pour ${e.prenom}` : `Question remise pour ${e.prenom}`); }
+        else if (k === 'mo') sheetMembre(id); else if (k === 'mh') sheetHeureAdmin(id); else if (k === 'md') changerStatut(id, 'desactive'); else if (k === 'mr') changerStatut(id, 'actif'); else if (k === 'ms') sheetSuppr(id); });
     });
   }
   function sheetMembre(id) {
@@ -1257,6 +1290,7 @@
     else if (a === 'signaler') sheetSignal(id);
     else if (a === 'note') sheetNote(id);
     else if (a === 'corr') sheetCorr(b.dataset.p);
+    else if (a === 'paie') sheetPaie(b.dataset.p);
     else if (a === 'ajout') sheetCorr(null, id);
     else if (a === 'room') { const r = b.dataset.r; const pts = S.checklist(fCid).filter(k => k.piece === r); const all = pts.every(k => k.etat !== 'a_faire'); const cur = openRooms[r] != null ? openRooms[r] : !all; openRooms[r] = !cur; render(); }
     else if (a === 'allroom') { S.checklist(fCid).filter(k => k.piece === b.dataset.r && k.etat === 'a_faire').forEach(k => S.setPoint(k.id, 'fait')); openRooms[b.dataset.r] = false; render(); }

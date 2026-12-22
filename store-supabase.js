@@ -108,7 +108,7 @@
     db.chantiers = ch.map(c => Object.assign(c, { consignes_le: ms(c.consignes_le), heure_debut: c.heure_debut.slice(0, 5), heure_fin: c.heure_fin.slice(0, 5), equipe: c.affectations.map(a => a.employe_id) }));
     const keep = (local, server) => server.concat(local.filter(x => pending.has(x.id) && !server.some(s => s.id === x.id))).map(s => pending.has(s.id) ? (local.find(l => l.id === s.id) || s) : s);
     db.checklist = keep(db.checklist, ck.map(k => Object.assign(k, { le: ms(k.le) })));
-    db.pointages = keep(db.pointages, pt.map(p => Object.assign(p, { debut: ms(p.debut), fin: ms(p.fin), debut_avant: ms(p.debut_avant), fin_avant: ms(p.fin_avant) })));
+    db.pointages = keep(db.pointages, pt.map(p => Object.assign(p, { debut: ms(p.debut), fin: ms(p.fin), debut_avant: ms(p.debut_avant), fin_avant: ms(p.fin_avant), recu_le: ms(p.recu_le), paye_note_le: ms(p.paye_note_le) })));
     db.photos = keep(db.photos, ph.map(p => Object.assign(p, { prise_le: ms(p.prise_le), envoye: true })));
     db.notes = keep(db.notes, nt.map(n => Object.assign(n, { ecrite_le: ms(n.ecrite_le) })));
     db.synchro = Date.now(); saveData();
@@ -134,6 +134,7 @@
     if (o.kind === 'service') return rest('services', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify(o.data) });
     if (o.kind === 'abo') return rest('abonnements', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ id: o.id, data: o.data }) });
     if (o.kind === 'reglages') return rest('reglages', { method: 'POST', headers: Object.assign({}, JSONH, { Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ id: 1, data: o.data, maj_le: new Date().toISOString() }) });
+    if (o.kind === 'recu') return rest(`pointages?id=eq.${o.id}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'verif') return rest(`pointages?id=eq.${o.id}`, { method: 'PATCH', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'note') return rest('notes', { method: 'POST', headers: JSONH, body: JSON.stringify(o.data) });
     if (o.kind === 'photo') {
@@ -257,6 +258,7 @@
     _pushPointage(p) { queue('pointage', p.id, { id: p.id, chantier_id: p.chantier_id, employe_id: p.employe_id, debut: isoT(p.debut), fin: isoT(p.fin), corrige: !!p.corrige, raison_correction: p.raison_correction || null, debut_avant: isoT(p.debut_avant), fin_avant: isoT(p.fin_avant), verif: p.verif || null }); },
     commencer(cid) { if (this.pointageOuvert()) return; const p = { id: uuid(), chantier_id: cid, employe_id: auth.user, debut: now(), fin: null, corrige: false }; db.pointages.push(p); saveData(); this._pushPointage(p); },
     terminer() { const p = this.pointageOuvert(); if (p) { p.fin = now(); saveData(); this._pushPointage(p); } },
+    setRecu(id, v) { const p = db.pointages.find(x => x.id === id); if (!p) return; p.recu = v; p.recu_le = now(); saveData(); queue('recu', id, { recu: v, recu_le: isoT(p.recu_le) }); },
     corriger(id, debut, fin, raison) {
       const p = db.pointages.find(x => x.id === id);
       if (!p.corrige) { p.debut_avant = p.debut; p.fin_avant = p.fin; }

@@ -99,11 +99,11 @@ window.MaloIDB = function (nom) {
     checklist.filter(k => k.chantier_id === p1.id || k.chantier_id === p3.id).forEach(k => { k.etat = 'fait'; k.par = 'u-luca'; });
     const pt = (ch, e, d, f, x) => Object.assign({ id: 'p-' + uid(), chantier_id: ch.id, employe_id: e, debut: d, fin: f, corrige: false, verif: null }, x || {});
     const pointages = [
-      pt(p1, 'u-luca', at(-1, 7, 58), at(-1, 11, 43)),
-      pt(p2, 'u-luca', at(-2, 13, 30), at(-2, 15, 40), { corrige: true, raison_correction: 'Oublié de terminer', debut_avant: at(-2, 13, 30), fin_avant: null, verif: 'acceptee' }),
+      pt(p1, 'u-luca', at(-1, 7, 58), at(-1, 11, 43), { recu: false, recu_le: at(-1, 11, 44) }),
+      pt(p2, 'u-luca', at(-2, 13, 30), at(-2, 15, 40), { corrige: true, raison_correction: 'Oublié de terminer', debut_avant: at(-2, 13, 30), fin_avant: null, verif: 'acceptee', paye_le: D(-1), paye_note_le: at(-1, 18, 0) }),
       pt(p2, 'u-sara', at(-2, 13, 35), at(-2, 15, 40), { corrige: true, raison_correction: 'Oublié de terminer', debut_avant: at(-2, 13, 35), fin_avant: null, verif: 'a_verifier' }),
-      pt(p3, 'u-luca', at(-3, 16, 0), at(-3, 17, 30)),
-      pt(p4, 'u-luca', at(-8, 8, 0), at(-8, 12, 0)),
+      pt(p3, 'u-luca', at(-3, 16, 0), at(-3, 17, 30), { paye_le: D(-2), paye_note_le: at(-2, 9, 0), recu: true, recu_le: at(-2, 12, 0) }),
+      pt(p4, 'u-luca', at(-8, 8, 0), at(-8, 12, 0), { paye_le: D(-6), paye_note_le: at(-6, 9, 0), recu: false, recu_le: at(-4, 18, 0) }),
       pt(p4, 'u-sara', at(-8, 8, 0), at(-8, 12, 10)),
       pt(c4, 'u-ana', Date.now() - 70 * 60000, null),
     ];
@@ -158,6 +158,7 @@ window.MaloIDB = function (nom) {
     pointageOuvert() { return db.pointages.find(p => p.employe_id === db.moi && !p.fin); },
     commencer(cid) { if (this.pointageOuvert()) return; db.pointages.push({ id: 'p-' + uid(), chantier_id: cid, employe_id: db.moi, debut: Date.now(), fin: null, corrige: false, verif: null }); save(); },
     terminer() { const p = this.pointageOuvert(); if (p) { p.fin = Date.now(); save(); } },
+    setRecu(id, v) { const p = db.pointages.find(x => x.id === id); if (p) { p.recu = v; p.recu_le = Date.now(); save(); } },
     corriger(id, debut, fin, raison) {
       const p = db.pointages.find(x => x.id === id);
       if (!p.corrige) { p.debut_avant = p.debut; p.fin_avant = p.fin; }
