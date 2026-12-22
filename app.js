@@ -89,7 +89,9 @@
   const mesFinis = c => S.pointages(c.id).filter(p => p.fin && !nulle(p));
   const svcLabel = c => `${dotS(c)}${esc(svc(c).nom)}`;
   const ville = c => esc(String(c.npa_ville || '').replace(/^\d+\s*/, ''));
-  const piecesDe = cid => { const r = [...new Set(S.checklist(cid).map(k => k.piece).filter(p => p && p !== 'Partout'))]; (S.reglages ? S.reglages().pieces : ['Cuisine', 'Salle de bain', 'Salon', 'Chambre', 'Entrée', 'WC']).forEach(p => { if (!r.includes(p)) r.push(p); }); return r; };
+  const PIECES_VITRES = ['Intérieur', 'Extérieur']; // vitres : on photographie dedans ou dehors, pas des pièces
+  const estVitres = cid => { const c = S.chantier(cid); return !!c && c.service === 'vitres'; };
+  const piecesDe = cid => { if (estVitres(cid)) return PIECES_VITRES.slice(); const r = [...new Set(S.checklist(cid).map(k => k.piece).filter(p => p && p !== 'Partout'))]; (S.reglages ? S.reglages().pieces : ['Cuisine', 'Salle de bain', 'Salon', 'Chambre', 'Entrée', 'WC']).forEach(p => { if (!r.includes(p)) r.push(p); }); return r; };
   const CAT = { materiel: ['Matériel', 'wrench'], casse: ['Casse', 'alert'], avant_apres: ['Avant / Après', 'cam'], autre: ['Autre', 'msg'] };
   const TYPE = { avant: 'Avant', apres: 'Après', probleme: 'Problème' };
 
@@ -294,13 +296,16 @@
       ${c.options && c.options.length ? `<div class="kv"><span>Options</span><b>${c.options.map(esc).join(', ')}</b></div>` : ''}
       ${!c.a_ne_pas_faire.length && !c.consignes && !c.code_porte && !c.acces && !c.contact_nom ? '<div class="free">Pas de consigne pour ce chantier.</div>' : ''}`;
   }
-  // un point coché ne peut être changé que par la personne qui l'a coché
+  // plusieurs personnes peuvent cocher le même point ; chacun n'enlève que son propre prénom
+  const quiA = k => k.etat === 'a_faire' ? [] : [...new Set([k.par].concat(k.etat === 'fait' ? k.aussi || [] : []).filter(Boolean))];
   const aLui = k => k.etat === 'a_faire' || !k.par || k.par === S.moi().id;
-  const parQui = k => k.par ? `${k.par === S.moi().id ? 'Toi' : esc(S.employe(k.par).prenom)}${k.le ? ' · ' + (S.iso(new Date(k.le)) === today() ? '' : dtC(k.le) + ' à ') + clock(k.le) : ''}` : '';
-  const pasALui = k => { const q = S.employe(k.par).prenom; toast(`Coché par ${q}. Toi, tu ne peux pas le changer.`, false); };
+  const jyEtais = k => quiA(k).includes(S.moi().id);
+  const quand1 = t => (S.iso(new Date(t)) === today() ? '' : dtC(t) + ' à ') + clock(t);
+  const parQui = k => { const l = quiA(k); return l.map(id => id === S.moi().id ? 'Toi' : esc(S.employe(id).prenom)).join(', ') + (l.length === 1 && k.par && k.le ? ' · ' + quand1(k.le) : ''); };
+  const pasALui = k => toast(`Noté par ${S.employe(k.par).prenom}. Toi, tu ne peux pas le changer.`, false);
   function vChecklist(c, ck, lecture) {
     const done = ck.filter(k => k.etat !== 'a_faire').length;
-    const par = {}; ck.forEach(k => { if (k.par && k.etat === 'fait') par[k.par] = (par[k.par] || 0) + 1; });
+    const par = {}; ck.filter(k => k.etat === 'fait').forEach(k => quiA(k).forEach(id => { par[id] = (par[id] || 0) + 1; }));
     const sigs = S.notes(c.id).filter(n => n.checklist_id);
     const rooms = [...new Set(ck.map(k => k.piece))];
     return `<div class="cknum"><b>${done} sur ${ck.length}</b><span class="small" style="font-size:15px">${Object.entries(par).map(([id, n]) => `${esc(S.employe(id).prenom)} ${n}`).join(' · ')}</span></div>
@@ -381,7 +386,7 @@
       <div class="h1">Photos</div><div class="sub">${esc(c.adresse)}</div>
       <div class="seg">${['avant', 'apres', 'probleme'].map(k => `<button data-act="ptype" data-v="${k}" class="${phType === k ? 'on' : ''} ${k === 'probleme' ? 'r' : ''}">${TYPE[k]}</button>`).join('')}</div>
       <div class="chips">${pieces.map(r => `<button class="chip g ${phPiece === r ? 'on' : ''}" data-act="ppiece" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div>
-      <div class="prev">${cur ? `<img id="big" alt="">${cur.envoye === false ? `<span class="up">${I.up}pas encore envoyée</span>` : ''}<div class="cap"><b>${TYPE[cur.type]}${cur.piece ? ' · ' + esc(cur.piece) : ''}</b>${ddmm(cur.prise_le)}.${new Date(cur.prise_le).getFullYear()} ${clock(cur.prise_le)} · ${esc(c.adresse)}, ${ville(c)}</div>` : '<span style="padding:20px;text-align:center">Choisis avant, après ou problème,<br>puis la pièce, et touche le bouton.</span>'}</div>
+      <div class="prev">${cur ? `<img id="big" alt="">${cur.envoye === false ? `<span class="up">${I.up}pas encore envoyée</span>` : ''}<div class="cap"><b>${TYPE[cur.type]}${cur.piece ? ' · ' + esc(cur.piece) : ''}</b>${ddmm(cur.prise_le)}.${new Date(cur.prise_le).getFullYear()} ${clock(cur.prise_le)} · ${esc(c.adresse)}, ${ville(c)}</div>` : `<span style="padding:20px;text-align:center">Choisis avant, après ou problème,<br>puis ${estVitres(id) ? 'intérieur ou extérieur' : 'la pièce'}, et touche le bouton.</span>`}</div>
       ${phs.length ? `<div class="thumbs">${phs.slice(0, 12).map(p => `<button class="${cur && p.id === cur.id ? 'on' : ''}" data-act="photo" data-p="${p.id}"><img id="g-${p.id}" alt=""></button>`).join('')}</div>` : ''}
       </div>
       <div class="foot"><div class="shoot"><button class="note" data-act="note" data-id="${id}">${I.msg}Note</button>
@@ -445,7 +450,7 @@
     openSheet(`<div class="sh"><div class="h2" style="font-size:28px">Signaler</div><button class="cancel" id="cx">Annuler</button></div>
       ${k ? `<div class="sub">${esc(k.piece)} · ${esc(k.libelle)}</div>` : ''}
       <div class="q">C'est quoi ?</div><div class="cat" id="cats"></div>
-      <div class="q">Pièce, si tu veux</div><div class="chips" id="pcs" style="margin-top:0"></div>
+      <div class="q">${estVitres(cid) ? 'Intérieur ou extérieur' : 'Pièce'}, si tu veux</div><div class="chips" id="pcs" style="margin-top:0"></div>
       <div class="addph" id="phs"></div>
       <div class="q">Note</div><textarea class="in" id="sgt" rows="3" placeholder="Ex. grille cassée, déjà comme ça à l'arrivée.">${k ? esc(k.libelle) + ' : ' : ''}</textarea>
       <div class="hint">${I.mic}Touche le micro du clavier pour dicter</div>
@@ -495,11 +500,13 @@
   }
   function sheetMenuPt(kid) {
     const cid = fCid; const k = S.checklist(cid).find(x => x.id === kid); if (!k) return;
-    openSheet(`<div class="sh"><div class="h2" style="font-size:22px">${esc(k.libelle)}</div><button class="cancel" data-close>Fermer</button></div><div class="sub">${esc(k.piece)}${k.par ? ' · ' + parQui(k) : ''}</div>
+    openSheet(`<div class="sh"><div class="h2" style="font-size:22px">${esc(k.libelle)}</div><button class="cancel" data-close>Fermer</button></div><div class="sub">${esc(k.piece)}${parQui(k) ? ' · ' + parQui(k) : ''}</div>
       <div style="margin-top:8px">
+      ${k.etat === 'fait' && !jyEtais(k) ? `<button class="opt" id="moi">${I.check}Je l'ai fait aussi</button>` : ''}
       ${aLui(k) ? `<button class="opt" id="na">${I.ban}Pas concerné</button>` : ''}
       <button class="opt red" id="sg" style="color:var(--red)">${I.alert}Signaler un souci</button>
-      ${k.etat !== 'a_faire' && aLui(k) ? `<button class="opt" id="af">${I.x}Remettre à faire</button>` : ''}</div>`, sh => {
+      ${k.etat !== 'a_faire' && (aLui(k) || jyEtais(k)) ? `<button class="opt" id="af">${I.x}${quiA(k).length > 1 ? 'Enlever mon prénom' : 'Remettre à faire'}</button>` : ''}</div>`, sh => {
+      const mo = sh.querySelector('#moi'); if (mo) mo.onclick = () => { S.setPoint(kid, 'fait'); closeSheet(); render(); toast('Ton prénom est ajouté'); };
       const na = sh.querySelector('#na'); if (na) na.onclick = () => { S.setPoint(kid, 'pas_concerne'); closeSheet(); render(); };
       sh.querySelector('#sg').onclick = () => { closeSheet(); sheetSignal(cid, kid); };
       const af = sh.querySelector('#af'); if (af) af.onclick = () => { S.setPoint(kid, 'a_faire'); closeSheet(); render(); };
@@ -1312,7 +1319,7 @@
     else if (a === 'ajout') sheetCorr(null, id);
     else if (a === 'room') { const r = b.dataset.r; const pts = S.checklist(fCid).filter(k => k.piece === r); const all = pts.every(k => k.etat !== 'a_faire'); const cur = openRooms[r] != null ? openRooms[r] : !all; openRooms[r] = !cur; render(); }
     else if (a === 'allroom') { S.checklist(fCid).filter(k => k.piece === b.dataset.r && k.etat === 'a_faire').forEach(k => S.setPoint(k.id, 'fait')); openRooms[b.dataset.r] = false; render(); }
-    else if (a === 'tick') { const k = S.checklist(fCid).find(x => x.id === b.dataset.k); if (!k) return; if (!aLui(k)) return pasALui(k); if (k.etat === 'souci') return sheetMenuPt(k.id); S.setPoint(k.id, k.etat === 'a_faire' ? 'fait' : 'a_faire'); render(); }
+    else if (a === 'tick') { const k = S.checklist(fCid).find(x => x.id === b.dataset.k); if (!k) return; if (k.etat !== 'fait' && !aLui(k)) return pasALui(k); if (k.etat === 'souci') return sheetMenuPt(k.id); const plus = k.etat === 'fait' && !jyEtais(k); S.setPoint(k.id, k.etat === 'a_faire' || plus ? 'fait' : 'a_faire'); render(); if (plus) toast('Ton prénom est ajouté'); }
     else if (a === 'menu') sheetMenuPt(b.dataset.k);
     else if (a === 'ptype') { phType = b.dataset.v; render(); }
     else if (a === 'ppiece') { phPiece = b.dataset.v; render(); }

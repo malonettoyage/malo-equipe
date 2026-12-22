@@ -250,8 +250,8 @@
     chantier(id) { return db.chantiers.find(c => c.id === id); },
     checklist(cid) { return db.checklist.filter(k => k.chantier_id === cid).sort((a, b) => a.ordre - b.ordre); },
     setPoint(id, etat) {
-      const k = db.checklist.find(x => x.id === id); k.etat = etat; k.par = etat === 'a_faire' ? null : auth.user; k.le = Date.now(); saveData();
-      queue('checklist', id, { etat: k.etat, par: k.par, le: isoT(k.le) });
+      const k = db.checklist.find(x => x.id === id); window.MALO_COCHER(k, auth.user, etat); saveData();
+      queue('checklist', id, { etat, par: etat === 'a_faire' ? null : auth.user, le: isoT(Date.now()) }); // le serveur ajoute ou enlève seulement mon prénom
     },
     pointages(cid) { return db.pointages.filter(p => p.employe_id === auth.user && (!cid || p.chantier_id === cid)); },
     pointageOuvert() { return db.pointages.find(p => p.employe_id === auth.user && !p.fin); },

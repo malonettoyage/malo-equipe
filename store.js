@@ -39,6 +39,14 @@ window.MaloIDB = function (nom) {
     { id: 'urgence', nom: 'Extrême', couleur: '#8D4466', ordre: 5, urgence: true, repetition: null, actif: true, checklist: [] },
   ];
   // réglages de l'admin partagés avec l'équipe (SQL 7)
+  // Cocher un point. Plusieurs personnes peuvent cocher le même (k.par, puis k.aussi) ; chacun n'enlève que son prénom.
+  // La même règle est dans le SQL 14, sur le serveur.
+  window.MALO_COCHER = (k, moi, veut) => {
+    const sans = (k.aussi || []).filter(x => x !== moi);
+    if (k.etat !== 'a_faire' && k.par && k.par !== moi) { if (k.etat === 'fait') k.aussi = veut === 'fait' ? sans.concat([moi]) : veut === 'a_faire' ? sans : k.aussi; return; }
+    if (veut === 'a_faire' && sans.length) { k.etat = 'fait'; k.par = sans[0]; k.aussi = sans.slice(1); k.le = null; return; } // un collègue l'a coché aussi : le point reste fait
+    k.etat = veut; k.par = veut === 'a_faire' ? null : moi; k.aussi = sans; k.le = Date.now();
+  };
   window.MALO_REGLAGES_DEFAUT = { entreprise: 'Malo Nettoyage', pieces: ['Cuisine', 'Salle de bain', 'Salon', 'Chambre', 'Entrée', 'WC'], corrPeut: true, corrValide: true, corrDelai: 7, raisons: ['Oublié de commencer', 'Oublié de terminer', 'Plus de réseau', 'Autre'], rappel: '19:00', rappelOn: false };
   // anciens services encore possibles sur de vieux chantiers
   window.MALO_SERVICES_ANCIENS = { debarras: { id: 'debarras', nom: 'Débarras', couleur: '#8A6A3A', checklist: [], urgence: false, actif: false } };
@@ -153,7 +161,7 @@ window.MaloIDB = function (nom) {
     chantiers() { return PATRON ? this.tousChantiers() : db.chantiers.filter(c => !c.annule && c.equipe.includes(db.moi)).sort(tri); },
     chantier(id) { return db.chantiers.find(c => c.id === id); },
     checklist(cid) { return db.checklist.filter(k => k.chantier_id === cid).sort((a, b) => a.ordre - b.ordre); },
-    setPoint(id, etat) { const k = db.checklist.find(x => x.id === id); k.etat = etat; k.par = etat === 'a_faire' ? null : db.moi; k.le = Date.now(); save(); },
+    setPoint(id, etat) { const k = db.checklist.find(x => x.id === id); window.MALO_COCHER(k, db.moi, etat); save(); },
     pointages(cid) { return db.pointages.filter(p => p.employe_id === db.moi && (!cid || p.chantier_id === cid)); },
     pointageOuvert() { return db.pointages.find(p => p.employe_id === db.moi && !p.fin); },
     commencer(cid) { if (this.pointageOuvert()) return; db.pointages.push({ id: 'p-' + uid(), chantier_id: cid, employe_id: db.moi, debut: Date.now(), fin: null, corrige: false, verif: null }); save(); },
