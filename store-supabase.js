@@ -258,7 +258,7 @@
     _pushPointage(p) { queue('pointage', p.id, { id: p.id, chantier_id: p.chantier_id, employe_id: p.employe_id, debut: isoT(p.debut), fin: isoT(p.fin), corrige: !!p.corrige, raison_correction: p.raison_correction || null, debut_avant: isoT(p.debut_avant), fin_avant: isoT(p.fin_avant), verif: p.verif || null }); },
     commencer(cid) { if (this.pointageOuvert()) return; const p = { id: uuid(), chantier_id: cid, employe_id: auth.user, debut: now(), fin: null, corrige: false }; db.pointages.push(p); saveData(); this._pushPointage(p); },
     terminer() { const p = this.pointageOuvert(); if (p) { p.fin = now(); saveData(); this._pushPointage(p); } },
-    setRecu(id, v) { const p = db.pointages.find(x => x.id === id); if (!p) return; p.recu = v; p.recu_le = now(); saveData(); queue('recu', id, { recu: v, recu_le: isoT(p.recu_le) }); },
+    setRecu(id, v) { const p = db.pointages.find(x => x.id === id); if (!p) return; p.recu = v; p.recu_le = Math.max(now(), (p.paye_note_le || 0) + 1000); saveData(); queue('recu', id, { recu: v, recu_le: isoT(p.recu_le) }); },
     corriger(id, debut, fin, raison) {
       const p = db.pointages.find(x => x.id === id);
       if (!p.corrige) { p.debut_avant = p.debut; p.fin_avant = p.fin; }

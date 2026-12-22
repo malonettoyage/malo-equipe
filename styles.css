@@ -269,7 +269,8 @@ textarea.in{height:auto;min-height:110px;padding:14px 18px;resize:none;line-heig
 .dateb{position:relative}
 .dateb .in{text-align:center;font-weight:700}
 .login{padding-top:calc(60px + var(--safe-t))}
-.logo{width:72px;height:72px;border-radius:18px;background:var(--green);color:#fff;font-weight:800;font-size:34px;display:grid;place-items:center}
+.logo{display:block;width:130px;height:auto;margin:0 auto}
+.logo~.h1,.logo~.sub{text-align:center}
 .err{background:var(--red-soft);color:var(--red);border-radius:10px;padding:12px 14px;font-size:15px}
 .warn{background:var(--orange-soft);color:var(--orange);border-radius:10px;padding:12px 14px;font-size:14.5px}
 

@@ -158,7 +158,7 @@ window.MaloIDB = function (nom) {
     pointageOuvert() { return db.pointages.find(p => p.employe_id === db.moi && !p.fin); },
     commencer(cid) { if (this.pointageOuvert()) return; db.pointages.push({ id: 'p-' + uid(), chantier_id: cid, employe_id: db.moi, debut: Date.now(), fin: null, corrige: false, verif: null }); save(); },
     terminer() { const p = this.pointageOuvert(); if (p) { p.fin = Date.now(); save(); } },
-    setRecu(id, v) { const p = db.pointages.find(x => x.id === id); if (p) { p.recu = v; p.recu_le = Date.now(); save(); } },
+    setRecu(id, v) { const p = db.pointages.find(x => x.id === id); if (p) { p.recu = v; p.recu_le = Math.max(Date.now(), (p.paye_note_le || 0) + 1000); save(); } },
     corriger(id, debut, fin, raison) {
       const p = db.pointages.find(x => x.id === id);
       if (!p.corrige) { p.debut_avant = p.debut; p.fin_avant = p.fin; }
