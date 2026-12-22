@@ -72,8 +72,9 @@
   const av = (id, cls = '') => { const e = S.employe(id); return `<span class="av ${cls}" style="background:${e.statut === 'attente' ? '#6E726F' : avCol(id)}">${esc(ini(e.prenom))}</span>`; };
   const avec = c => { const o = (c.equipe || []).filter(id => id !== S.moi().id).map(id => S.employe(id).prenom); return o.length ? 'avec ' + o.join(', ') : 'seul'; };
   const noms = c => (c.equipe || []).map(id => S.employe(id).prenom).join(', ') || 'personne';
-  const lenP = p => (p.fin || now()) - p.debut;
-  const mesFinis = c => S.pointages(c.id).filter(p => p.fin);
+  const nulle = p => p.verif === 'refusee' && !p.debut_avant; // heure ajoutée puis refusée : ne compte pas
+  const lenP = p => nulle(p) ? 0 : (p.fin || now()) - p.debut;
+  const mesFinis = c => S.pointages(c.id).filter(p => p.fin && !nulle(p));
   const svcLabel = c => `${dotS(c)}${esc(svc(c).nom)}`;
   const ville = c => esc(String(c.npa_ville || '').replace(/^\d+\s*/, ''));
   const piecesDe = cid => { const r = [...new Set(S.checklist(cid).map(k => k.piece).filter(p => p && p !== 'Partout'))]; (S.reglages ? S.reglages().pieces : ['Cuisine', 'Salle de bain', 'Salon', 'Chambre', 'Entrée', 'WC']).forEach(p => { if (!r.includes(p)) r.push(p); }); return r; };
@@ -149,7 +150,7 @@
     const right = P ? `<button class="round green" data-go="#/nouveau" aria-label="Nouveau chantier">${I.plus}</button>` : bell();
     let head, body;
     if (pv === 'jour') {
-      const cs = S.chantiers().filter(c => c.date === today());
+      const op = S.pointageOuvert(); const cs = S.chantiers().filter(c => c.date === today() || (op && op.chantier_id === c.id));
       head = `<div class="top"><div><div class="h1">Bonjour ${esc(S.moi().prenom)}</div><div class="sub">${jourL(today())} · ${cs.length ? `${cs.length} chantier${cs.length > 1 ? 's' : ''}` : 'aucun chantier'}</div></div>${right}</div>`;
       body = vJour(cs);
     } else if (pv === 'avenir') {
@@ -535,7 +536,7 @@
   }
 
   // ---------- ESPACE ADMIN ----------
-  const etat = c => { const ps = S.tousPointages(c.id); if (ps.some(p => !p.fin)) return ['run', 'En cours']; if (ps.length) return ['ok', 'Terminé']; return ['wait', 'Pas commencé']; };
+  const etat = c => { const ps = S.tousPointages(c.id).filter(p => !nulle(p)); if (ps.some(p => !p.fin)) return ['run', 'En cours']; if (ps.length) return ['ok', 'Terminé']; return ['wait', 'Pas commencé']; };
   const aVerifier = p => p.corrige && (p.verif === 'a_verifier' || !p.verif);
   function alertes() {
     const out = []; const lim = Date.now() - 7 * 864e5;
@@ -549,12 +550,13 @@
     return out;
   }
   function vPJour() {
-    const T = today(); const cs = S.tousChantiers().filter(c => c.date === T);
+    const T = today(); const run = c => etat(c)[0] === 'run';
+    const cs = S.tousChantiers().filter(c => c.date === T || run(c)).sort((a, b) => run(b) - run(a)); // un chantier commencé hier et pas terminé reste ici
     const auTravail = new Set(S.tousPointages().filter(p => !p.fin).map(p => p.employe_id)).size;
     const al = alertes();
     const card = c => { const [k, t] = etat(c); const ck = S.checklist(c.id); const ok = ck.filter(x => x.etat !== 'a_faire').length; const nph = S.photos(c.id).length;
       return `<button class="sitec" data-go="#/c/${c.id}"><div class="h"><span class="s">${svcLabel(c)}</span><span class="state ${k}">${k === 'run' ? '<span class="dot" style="background:var(--green)"></span>' : ''}${t}</span></div>
-        <div class="a">${esc(c.adresse)}</div><div class="d">${hhmm(c.heure_debut)} – ${hhmm(c.heure_fin)} · ${esc(noms(c))}</div>
+        <div class="a">${esc(c.adresse)}</div><div class="d">${c.date !== T ? jourC(c.date) + ' · ' : ''}${hhmm(c.heure_debut)} – ${hhmm(c.heure_fin)} · ${esc(noms(c))}</div>
         ${ck.length || nph ? `<div class="pr">${ck.length ? `<div class="prog"><i style="width:${Math.round(ok / ck.length * 100)}%"></i></div><span>${ok}/${ck.length}${nph ? ` · ${nph} photo${nph > 1 ? 's' : ''}` : ''}</span>` : `<span class="muted">${nph} photo${nph > 1 ? 's' : ''}</span>`}</div>` : ''}</button>`; };
     return `<div class="scr"><div class="top"><div><div class="h1">Bonjour ${esc(S.moi().prenom)}</div><div class="sub">${jourC(T)} · ${cs.length} chantier${cs.length > 1 ? 's' : ''} · ${auTravail} au travail</div></div><button class="round green" style="width:56px;height:56px" data-go="#/nouveau" aria-label="Nouveau chantier">${I.plus}</button></div>
       ${al.length ? `<div class="lab">À regarder · ${al.length}</div><div class="list">${al.map(a => `<button class="it" ${a.act || `data-go="${a.go}"`}><span class="ic" style="background:${a.bg};color:${a.fg}">${a.ic}</span><div class="mid"><div class="t">${a.t}</div><div class="d">${a.d}</div></div><span class="chev">${I.chev}</span></button>`).join('')}</div>` : ''}
@@ -578,7 +580,7 @@
       ${aboC ? `<div class="abo" style="margin-top:10px">${dotC('#8B5CF0')}Abonnement · ${joursTxt(aboC.jours)}${aboC.au ? ` · jusqu'au ${ddmm(aboC.au)}` : ' · sans fin'}</div>` : ''}
       <div class="lab">Qui y va · heures<button class="act" data-act="equipe" data-id="${id}">${eq.length ? 'Changer' : 'Choisir'}</button></div>
       ${gens.length ? `<div class="list">${gens.map(eid => { const mine = ps.filter(p => p.employe_id === eid).sort((a, b) => a.debut - b.debut); const o = mine.find(p => !p.fin); const tt = mine.reduce((s, p) => s + lenP(p), 0);
-        const d = o ? `depuis ${clock(o.debut)}` : mine.length ? `${clock(mine[0].debut)} – ${clock(mine[mine.length - 1].fin)}${mine.some(p => p.corrige) ? ' · <b class="orange">corrigée</b>' : ''}` : 'pas encore commencé';
+        const d = o ? `depuis ${clock(o.debut)}` : mine.length ? `${clock(mine[0].debut)} – ${clock(mine[mine.length - 1].fin)}${mine.some(nulle) ? ' · <b class="red">refusée</b>' : mine.some(p => p.corrige) ? ' · <b class="orange">corrigée</b>' : ''}` : 'pas encore commencé';
         return `<button class="it" data-go="#/membre/${eid}">${av(eid)}<div class="mid"><div class="t">${esc(S.employe(eid).prenom)}${eq.includes(eid) ? '' : ' <span class="small">(pas prévu)</span>'}</div><div class="d">${d}</div></div><div class="r"><b>${mine.length ? dur(tt) : ''}</b></div></button>`; }).join('')}</div>`
         : `<div class="free">Personne pour l'instant. Touche « Choisir ».</div>`}
       ${ck.length ? `<div class="lab">Checklist · ${ok} sur ${ck.length}<a class="act" href="#/c/${id}/checklist">Tout voir</a></div>
@@ -879,7 +881,7 @@
         const phs = S.photos(cid).filter(p => p.employe_id === eid && S.iso(new Date(p.prise_le)) === d); imgs.push(...phs.slice(0, 4));
         const ck = S.checklist(cid); const ok = ck.filter(k => k.etat !== 'a_faire').length; const sc = ck.filter(k => k.etat === 'souci').length + ns.filter(n => n.categorie && !n.checklist_id).length;
         return `<div class="jb">${h}<div class="jv">${dotS(c)}${ville(c) || esc(c.adresse)}</div><div class="small" style="margin-left:22px">${esc(svc(c).nom)} · ${esc(c.adresse)}</div>
-          ${mine.some(p => p.corrige) ? '<div class="orange" style="font-weight:700;margin-top:6px">heure corrigée</div>' : ''}
+          ${mine.some(nulle) ? '<div class="red" style="font-weight:700;margin-top:6px">heure refusée, pas comptée</div>' : mine.some(p => p.corrige) ? '<div class="orange" style="font-weight:700;margin-top:6px">heure corrigée</div>' : ''}
           ${ns.map(n => `<div class="quote">« ${esc(n.texte)} »</div>`).join('')}
           ${phs.length ? `<div class="jph">${phs.slice(0, 4).map(p => `<button class="${p.type === 'probleme' ? 'pb' : ''}" data-act="photo" data-p="${p.id}"><img id="g-${p.id}" alt=""><span>${{ avant: 'AV', apres: 'AP', probleme: '!' }[p.type]}</span></button>`).join('')}${phs.length > 4 ? `<span class="plus">+${phs.length - 4}</span>` : ''}</div>` : ''}
           <div class="d2">${ck.length ? `<span class="green" style="font-weight:700">${I.check}checklist ${ok}/${ck.length}</span>` : ''}${sc ? `<b class="red">${sc} souci${sc > 1 ? 's' : ''}</b>` : ''}${ns.length ? '' : '<span>pas de note</span>'}<span>${phs.length ? `${phs.length} photo${phs.length > 1 ? 's' : ''}` : 'pas de photo'}</span></div>
@@ -1101,7 +1103,7 @@
       <button class="btn" style="margin-top:20px" id="go">${I.share}Télécharger</button>`, sh => {
       sh.querySelector('#xm').onclick = ev => { const b = ev.target.closest('[data-v]'); if (!b) return; k = b.dataset.v; sh.querySelectorAll('#xm .chip').forEach(x => x.classList.toggle('on', x === b)); };
       sh.querySelector('#go').onclick = () => {
-        const [a, b] = bornes(k); const q = all.filter(p => p.debut >= a && p.debut < b && p.fin).sort((x, y) => String(S.employe(x.employe_id).prenom).localeCompare(S.employe(y.employe_id).prenom) || x.debut - y.debut);
+        const [a, b] = bornes(k); const q = all.filter(p => p.debut >= a && p.debut < b && p.fin && !nulle(p)).sort((x, y) => String(S.employe(x.employe_id).prenom).localeCompare(S.employe(y.employe_id).prenom) || x.debut - y.debut);
         const cel = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
         const lignes = [['Prénom', 'Date', 'Chantier', 'Ville', 'Service', 'Début', 'Fin', 'Durée', 'Corrigée']].concat(q.map(p => { const c = chOf(p) || {}; const m = Math.round(lenP(p) / 60000);
           return [S.employe(p.employe_id).prenom, ddmm(p.debut) + '.' + new Date(p.debut).getFullYear(), c.adresse || '', String(c.npa_ville || '').replace(/^\d+\s*/, ''), c.service ? svc(c).nom : '', clock(p.debut), clock(p.fin), `${Math.floor(m / 60)}:${pad(m % 60)}`, p.corrige ? 'oui' : '']; }));
