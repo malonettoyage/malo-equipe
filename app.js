@@ -86,7 +86,10 @@
     return moi ? ['muted', 'Paiement reçu ?'] : null; };
   const paieAdmin = ps => { const l = ps.map(p => paieDe(p)).filter(Boolean); const r = ['red', 'orange', 'green'].map(k => l.find(x => x[0] === k)).find(Boolean);
     return r ? `<div class="${r[0]}" style="font-weight:600;font-size:14px;margin-top:4px">${r[1]}</div>` : ''; };
-  const mesFinis = c => S.pointages(c.id).filter(p => p.fin && !nulle(p));
+  // chantier continué un autre jour : sa date avance, les heures des jours d'avant restent. Seules celles depuis sa date disent s'il est fini.
+  const duJour = (c, p) => !p.fin || p.debut >= parseD(c.date).getTime();
+  const suite = c => S.tousPointages(c.id).some(p => !nulle(p) && p.debut < parseD(c.date).getTime());
+  const mesFinis = c => S.pointages(c.id).filter(p => p.fin && !nulle(p) && duJour(c, p));
   const svcLabel = c => `${dotS(c)}${esc(svc(c).nom)}`;
   const ville = c => esc(String(c.npa_ville || '').replace(/^\d+\s*/, ''));
   const PIECES_VITRES = ['Intérieur', 'Extérieur']; // vitres : on photographie dedans ou dehors, pas des pièces
@@ -194,7 +197,7 @@
     }
     return `<div class="scr">${head}<div class="seg">${segs}</div>${P && (selC || /class="it"/.test(body)) ? `<div style="display:flex;justify-content:flex-end;margin:8px 0 -14px"><button class="txtbtn" style="width:auto;min-height:44px;padding:0 4px;margin:0;color:var(--${selC ? 'ink' : 'green'});font-weight:700" data-act="selmode">${selC ? 'Annuler' : 'Sélectionner'}</button></div>` : ''}${body}${offline()}${majTxt()}</div>${mini()}${P && selC ? selBar() : tabs(P ? 'planning' : '')}`;
   }
-  const row = (c, P) => `<button class="it" ${rowAct(c)}>${coche(c)}<span class="tm">${hhmm(c.heure_debut)}</span><div class="mid"><div class="t">${esc(c.adresse)}</div><div class="d">${svcLabel(c)}&nbsp;· ${durC(c.heure_debut, c.heure_fin)}${P ? ' · ' + esc(noms(c)) : ''}${c.deplace_depuis && c.date >= today() ? '&nbsp;·&nbsp;<b class="orange">déplacé</b>' : ''}</div></div><span class="chev">${I.chev}</span></button>`;
+  const row = (c, P) => `<button class="it" ${rowAct(c)}>${coche(c)}<span class="tm">${hhmm(c.heure_debut)}</span><div class="mid"><div class="t">${esc(c.adresse)}</div><div class="d">${svcLabel(c)}&nbsp;· ${durC(c.heure_debut, c.heure_fin)}${P ? ' · ' + esc(noms(c)) : ''}${suite(c) ? '&nbsp;·&nbsp;<b class="green">suite</b>' : c.deplace_depuis && c.date >= today() ? '&nbsp;·&nbsp;<b class="orange">déplacé</b>' : ''}</div></div><span class="chev">${I.chev}</span></button>`;
 
   // paiement noté par l'admin et pas encore de réponse depuis : la question vient toute seule sur l'accueil (jamais de montant)
   const paieAttend = () => { const moi = S.moi().id; if (sansPaie(moi)) return [];
@@ -251,7 +254,7 @@
         return `<button class="it" ${rowAct(c)}>${coche(c)}<div class="mid"><div class="t">${esc(c.adresse)}</div>
           <div class="d">${dotS(c)}${jourC(c.date)} ·&nbsp;${urg ? `<b style="color:#8D4466">${esc(svc(c).nom)}</b>` : esc(svc(c).nom)}${corr ? '&nbsp;· <b class="orange">corrigée</b>' : ''}</div>
           ${(ck.length && ok === ck.length) || nph ? `<div class="d2">${ck.length && ok === ck.length ? `<span class="green" style="font-weight:700">${I.check}${ok}/${ck.length}</span>` : ''}${nph ? `<span>${I.cam}${nph}</span>` : ''}</div>` : ''}</div>
-          <div class="r">${p.length ? `<b>${dur(t)}</b><small>${clock(first)} – ${last ? clock(last) : 'en cours'}</small>` : '<small>pas pointé</small>'}</div></button>`;
+          <div class="r">${p.length ? `<b>${dur(t)}</b><small>${last && new Set(p.map(x => S.iso(new Date(x.debut)))).size > 1 ? `${new Set(p.map(x => S.iso(new Date(x.debut)))).size} jours` : `${clock(first)} – ${last ? clock(last) : 'en cours'}`}</small>` : '<small>pas pointé</small>'}</div></button>`;
       }).join('')}</div>`;
     }).join('') + (groups.length > hSem ? `<button class="btn light" style="margin-top:18px" data-act="hplus">Voir les semaines d'avant</button>` : '');
   }
@@ -342,9 +345,9 @@
     const o = S.pointageOuvert();
     if (o && o.chantier_id === c.id) return `<div class="badge"><div class="l"><small><span class="dot"></span>En cours depuis ${clock(o.debut)}</small><b data-chrono="${o.debut}">${chrono(now() - o.debut)}</b></div><button class="go tap" data-act="terminer" data-id="${c.id}">Terminer</button></div>`;
     if (o) { const oc = S.chantier(o.chantier_id); return `<button class="badge off" data-go="#/c/${o.chantier_id}">En cours ailleurs${oc ? ' · ' + esc(oc.adresse) : ''} ›</button>`; }
-    const ps = S.pointages(c.id).filter(p => p.fin).sort((a, b) => b.debut - a.debut);
+    const ps = S.pointages(c.id).filter(p => p.fin && duJour(c, p)).sort((a, b) => b.debut - a.debut);
     if (ps.length) { const t = ps.reduce((a, p) => a + lenP(p), 0); return `<div class="badge done"><div class="l"><small>${ps[0].verif === 'refusee' ? '<b class="red">Heure refusée · </b>' : ps[0].corrige ? 'Corrigée · ' : ''}Fait · ${clock(ps[ps.length - 1].debut)} – ${clock(ps[0].fin)}</small><b>${dur(t)}</b></div>${peutCorr(c) ? `<button class="go" data-act="corr" data-p="${ps[0].id}">Corriger l'heure</button>` : ''}</div>`; }
-    if (c.date > today()) return `<div class="badge off">Prévu ${jourC(c.date).toLowerCase()} à ${hhmm(c.heure_debut)}</div>`;
+    if (c.date > today()) return `<div class="badge off">${suite(c) ? 'On continue' : 'Prévu'} ${jourC(c.date).toLowerCase()} à ${hhmm(c.heure_debut)}</div>`;
     if (c.date < today()) return `<div class="badge done"><div class="l"><small>Pas pointé</small><b>—</b></div>${peutCorr(c) ? `<button class="go" data-act="ajout" data-id="${c.id}">Ajouter l'heure</button>` : ''}</div>`;
     return `<button class="badge idle tap" data-act="commencer" data-id="${c.id}">Commencer</button>`;
   }
@@ -575,7 +578,7 @@
   function vNotifs() {
     const ns = S.notifications().sort((a, b) => b.t - a.t);
     const r = n => { const c = n.c;
-      const k = { deplace: ['var(--orange-soft)', 'var(--orange)', I.cal, 'Chantier déplacé', `${c.deplace_depuis ? jourC(c.deplace_depuis) + ' → ' : ''}${jourC(c.date)} · ${hhmm(c.heure_debut)}`],
+      const k = { deplace: ['var(--orange-soft)', 'var(--orange)', I.cal, suite(c) ? 'Chantier à continuer' : 'Chantier déplacé', `${c.deplace_depuis ? jourC(c.deplace_depuis) + ' → ' : ''}${jourC(c.date)} · ${hhmm(c.heure_debut)}`],
         nouveau: ['var(--green-soft)', 'var(--green)', I.plus, 'Nouveau chantier pour toi', `${jourC(c.date)} · ${hhmm(c.heure_debut)}`],
         refusee: ['var(--red-soft)', 'var(--red)', I.clock, "Heure refusée par l'admin", `${n.p ? jourC(S.iso(new Date(n.p.debut))) : ''} · l'heure d'avant revient`] }[n.type];
       return `<button class="it" data-go="#/c/${c.id}"><span class="ic" style="background:${k[0]};color:${k[1]}">${k[2]}</span><div class="mid"><div class="t" style="${n.lu ? 'font-weight:500' : ''}">${k[3]}</div><div class="d">${esc(c.adresse)} · ${k[4]}</div></div><span class="chev">${I.chev}</span></button>`; };
@@ -598,11 +601,12 @@
 
   // ---------- ESPACE ADMIN ----------
   // terminé seulement quand TOUTE l'équipe prévue a touché « Terminer » ; sinon le chantier reste en cours
-  const attendus = c => (c.equipe || []).filter(id => { const e = S.employe(id); return S.tousPointages(c.id).some(p => p.employe_id === id) || (e.actif && e.role !== 'patron'); });
-  const manquants = c => { const ps = S.tousPointages(c.id); return [...new Set(attendus(c).concat(ps.map(p => p.employe_id)))].filter(id => { const m = ps.filter(p => p.employe_id === id); return !m.length || m.some(p => !p.fin); }); };
-  const etat = c => { if (!S.tousPointages(c.id).some(p => !nulle(p))) return ['wait', 'Pas commencé']; return manquants(c).length ? ['run', 'En cours'] : ['ok', 'Terminé']; };
+  const psJour = c => S.tousPointages(c.id).filter(p => duJour(c, p));
+  const attendus = c => (c.equipe || []).filter(id => { const e = S.employe(id); return psJour(c).some(p => p.employe_id === id) || (e.actif && e.role !== 'patron'); });
+  const manquants = c => { const ps = psJour(c); return [...new Set(attendus(c).concat(ps.map(p => p.employe_id)))].filter(id => { const m = ps.filter(p => p.employe_id === id); return !m.length || m.some(p => !p.fin); }); };
+  const etat = c => { if (!psJour(c).some(p => !nulle(p))) return ['wait', suite(c) ? 'À continuer' : 'Pas commencé']; return manquants(c).length ? ['run', 'En cours'] : ['ok', 'Terminé']; };
   // « 1 sur 3 a terminé · il manque Jia, Reger » : seulement si quelqu'un a déjà fini
-  const avance = c => { if (etat(c)[0] !== 'run') return ''; const m = manquants(c); const tous = new Set(attendus(c).concat(S.tousPointages(c.id).map(p => p.employe_id))).size; const n = tous - m.length;
+  const avance = c => { if (etat(c)[0] !== 'run') return ''; const m = manquants(c); const tous = new Set(attendus(c).concat(psJour(c).map(p => p.employe_id))).size; const n = tous - m.length;
     return n ? `<div class="d" style="color:var(--orange);font-weight:600;font-size:15px;margin-top:6px">${n} sur ${tous} ${n > 1 ? 'ont' : 'a'} terminé · il manque ${m.map(id => esc(S.employe(id).prenom)).join(', ')}</div>` : ''; };
   const aVerifier = p => p.corrige && (p.verif === 'a_verifier' || !p.verif);
   function alertes() {
@@ -642,13 +646,15 @@
     const pb = ck.filter(x => x.etat === 'souci'), na = ck.filter(x => x.etat === 'pas_concerne');
     const phs = S.photos(id); const shown = pFilt === 'tout' ? phs : phs.filter(p => p.type === pFilt); loadImgs(shown);
     const ns = S.notes(id); const aboC = c.abonnement_id && S.abonnements ? S.abonnements().find(x => x.id === c.abonnement_id) : null;
-    return `<div class="scr" style="padding-bottom:130px"><div class="topbar">${backBtn()}<a class="pillbtn" href="#/c/${id}/modifier">${I.pen}Modifier</a></div>
+    return `<div class="scr" style="padding-bottom:130px"><div class="topbar">${backBtn()}<div style="display:flex;gap:10px"><a class="pillbtn" href="#/c/${id}/modifier">${I.pen}Modifier</a>${ps.length && !c.abonnement_id ? `<button class="round" data-act="cplus" data-id="${id}" aria-label="Plus">${I.dots}</button>` : ''}</div></div>
       <div class="h" style="display:flex;justify-content:space-between;align-items:center"><span class="fsvc">${svcLabel(c)}</span><span class="state ${k}">${k === 'run' ? '<span class="dot" style="background:var(--green)"></span>' : ''}${t}</span></div>
       <div class="ftitle">${esc(c.adresse)}</div><div class="fmeta">${jourC(c.date)} · ${hhmm(c.heure_debut)} – ${hhmm(c.heure_fin)} · ${esc(c.npa_ville)}</div>${avance(c)}
       ${aboC ? `<div class="abo" style="margin-top:10px">${dotC('#8B5CF0')}Abonnement · ${joursTxt(aboC.jours)}${aboC.au ? ` · jusqu'au ${ddmm(aboC.au)}` : ' · sans fin'}</div>` : ''}
       <div class="lab">Qui y va · heures<button class="act" data-act="equipe" data-id="${id}">${eq.length ? 'Changer' : 'Choisir'}</button></div>
       ${gens.length ? `<div class="list">${gens.map(eid => { const mine = ps.filter(p => p.employe_id === eid).sort((a, b) => a.debut - b.debut); const o = mine.find(p => !p.fin); const tt = mine.reduce((s, p) => s + lenP(p), 0);
-        const d = o ? `depuis ${clock(o.debut)}` : mine.length ? `${clock(mine[0].debut)} – ${clock(mine[mine.length - 1].fin)}${mine.some(nulle) ? ' · <b class="red">refusée</b>' : mine.some(p => p.corrige) ? ' · <b class="orange">corrigée</b>' : ''}` : 'pas encore commencé';
+        const jours = [...new Set(mine.map(p => S.iso(new Date(p.debut))))]; const multi = jours.length > 1 || (mine.length && jours[0] < c.date);
+        const plage = l => { const f = l[l.length - 1].fin; return `${clock(l[0].debut)} – ${f ? clock(f) : 'en cours'}`; };
+        const d = o && !multi ? `depuis ${clock(o.debut)}` : mine.length ? `${multi ? jours.map(j => `${ddmm(j)} · ${plage(mine.filter(p => S.iso(new Date(p.debut)) === j))}`).join('<br>') : plage(mine)}${mine.some(nulle) ? ' · <b class="red">refusée</b>' : mine.some(p => p.corrige) ? ' · <b class="orange">corrigée</b>' : ''}` : 'pas encore commencé';
         return `<button class="it" data-go="#/membre/${eid}">${av(eid)}<div class="mid"><div class="t">${esc(S.employe(eid).prenom)}${eq.includes(eid) ? '' : ' <span class="small">(pas prévu)</span>'}</div><div class="d">${d}</div>${paieAdmin(mine)}</div><div class="r"><b>${mine.length ? dur(tt) : ''}</b></div></button>`; }).join('')}</div>`
         : `<div class="free">Personne pour l'instant. Touche « Choisir ».</div>`}
       ${ck.length ? `<div class="lab">Checklist · ${ok} sur ${ck.length}<a class="act" href="#/c/${id}/checklist">Tout voir</a></div>
@@ -740,6 +746,31 @@
     if (old && old.abonnement_id) { const F = diffSoir(old, Object.assign({}, ch, { equipe: v.equipe })); if (Object.keys(F).length) return sheetSoir(old, F, () => { S.enregistrerChantier(ch, v.equipe, ck); draft = null; location.replace('#/c/' + id); pile.pop(); }); }
     const nid = S.enregistrerChantier(ch, v.equipe, ck); draft = null;
     location.replace('#/c/' + nid); pile.pop(); toast(id ? 'Chantier modifié' : `Chantier créé${v.equipe.length ? ' · visible chez ' + v.equipe.map(q => S.employe(q).prenom).join(', ') : ''}`);
+  }
+  // ⋯ d'un chantier commencé : le finir un autre jour. Même chantier : équipe, coches, photos et heures restent.
+  function sheetSuite(cid) {
+    const c = S.chantier(cid); const T = today(); const j = n => S.iso(S.addDays(new Date(), n));
+    const ouverts = [...new Set(S.tousPointages(cid).filter(p => !p.fin).map(p => S.employe(p.employe_id).prenom))];
+    const choix = [[T, "Aujourd'hui"], [j(1), 'Demain'], [j(2), jourC(j(2))]].filter(x => x[0] > c.date); let d = choix.length ? choix[0][0] : S.iso(S.addDays(parseD(c.date), 1));
+    openSheet(`<div class="sh"><div class="h2" style="font-size:21px">Continuer un autre jour</div><button class="cancel" data-close>Annuler</button></div>
+      <div class="sub">${esc(c.adresse)} · ${esc(noms(c))}</div>
+      ${ouverts.length ? `<div class="warn" style="margin-top:14px">${ouverts.map(esc).join(', ')} : « Terminer » pas encore touché. À faire ce soir, sinon le temps continue de compter.</div>` : ''}
+      <div class="q">Quel jour ?</div><div class="chips wrap" id="sj"></div>
+      <div class="f" style="margin-top:12px"><input class="in" type="date" id="sd" min="${S.iso(S.addDays(parseD(c.date), 1))}" value="${d}"></div>
+      <div class="f" style="margin-top:14px"><div class="two"><label><span class="fl" style="margin:0 0 8px">Début</span><input class="in" type="time" id="s1" value="${hhmm(c.heure_debut)}"></label><label><span class="fl" style="margin:0 0 8px">Fin</span><input class="in" type="time" id="s2" value="${hhmm(c.heure_fin)}"></label></div></div>
+      <div class="small" style="margin-top:14px;font-size:15px">Les heures déjà faites, les coches et les photos restent. L'équipe pourra toucher « Commencer » ce jour-là.</div>
+      <button class="btn" style="margin-top:18px" id="sok">Continuer ce jour-là</button>`, sh => {
+      const sd = sh.querySelector('#sd'); const draw = () => { sh.querySelector('#sj').innerHTML = choix.map(([v, t]) => `<button class="chip g ${v === d ? 'on' : ''}" data-v="${v}">${t}</button>`).join(''); };
+      draw(); sh.querySelector('#sj').onclick = e => { const b = e.target.closest('button'); if (b) { d = b.dataset.v; sd.value = d; draw(); } }; sd.onchange = () => { d = sd.value; draw(); };
+      sh.querySelector('#sok').onclick = () => { const a = sh.querySelector('#s1').value, b = sh.querySelector('#s2').value;
+        if (!d || d <= c.date) return toast('Choisis un jour après le ' + ddmm(c.date), false);
+        if (!a || !b || b <= a) return toast('La fin doit être après le début', false);
+        S.enregistrerChantier(Object.assign({}, c, { date: d, heure_debut: a, heure_fin: b }), null, null); closeSheet(); render(); toast(`Continue ${jourC(d).toLowerCase()} à ${a}`); };
+    });
+  }
+  function sheetCPlus(cid) {
+    openSheet(`<div class="sh"><div class="h2" style="font-size:22px">${esc(S.chantier(cid).adresse)}</div><button class="cancel" data-close>Fermer</button></div>
+      <div style="margin-top:8px"><button class="opt" id="cs">${I.cal}Continuer un autre jour</button></div>`, sh => { sh.querySelector('#cs').onclick = () => { closeSheet(); sheetSuite(cid); }; });
   }
   function sheetEquipe(cid) {
     const c = S.chantier(cid); const sel = new Set(c.equipe || []); const ms = equipeActive();
@@ -1315,6 +1346,7 @@
     else if (a === 'note') sheetNote(id);
     else if (a === 'corr') sheetCorr(b.dataset.p);
     else if (a === 'paie') sheetPaie(b.dataset.p);
+    else if (a === 'cplus') sheetCPlus(id);
     else if (a === 'recu') { const oui = b.dataset.v === '1'; S.setRecu(b.dataset.p, oui); render(); toast(oui ? 'Noté : paiement reçu' : 'Noté : pas encore reçu'); }
     else if (a === 'ajout') sheetCorr(null, id);
     else if (a === 'room') { const r = b.dataset.r; const pts = S.checklist(fCid).filter(k => k.piece === r); const all = pts.every(k => k.etat !== 'a_faire'); const cur = openRooms[r] != null ? openRooms[r] : !all; openRooms[r] = !cur; render(); }
