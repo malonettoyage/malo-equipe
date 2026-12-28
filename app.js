@@ -624,6 +624,7 @@
   function vPJour() {
     const T = today(); const run = c => etat(c)[0] === 'run';
     const cs = S.tousChantiers().filter(c => c.date === T || run(c)).sort((a, b) => run(b) - run(a)); // un chantier commencé hier et pas terminé reste ici
+    const aCont = S.tousChantiers().filter(c => c.date !== T && suite(c) && etat(c)[0] === 'wait').sort((a, b) => (a.date + a.heure_debut).localeCompare(b.date + b.heure_debut)); // prolongés : visibles ici sans passer par Planning
     const auTravail = new Set(S.tousPointages().filter(p => !p.fin).map(p => p.employe_id)).size;
     const al = alertes();
     const card = c => { const [k, t] = etat(c); const ck = S.checklist(c.id); const ok = ck.filter(x => x.etat !== 'a_faire').length; const nph = S.photos(c.id).length;
@@ -634,6 +635,7 @@
       ${al.length ? `<div class="lab">À regarder · ${al.length}</div><div class="list">${al.map(a => `<button class="it" ${a.act || `data-go="${a.go}"`}><span class="ic" style="background:${a.bg};color:${a.fg}">${a.ic}</span><div class="mid"><div class="t">${a.t}</div><div class="d">${a.d}</div></div><span class="chev">${I.chev}</span></button>`).join('')}</div>` : ''}
       <div class="lab nb" style="${al.length ? '' : 'margin-top:26px'}">Chantiers du jour</div>
       ${cs.length ? cs.map(card).join('') : `<div class="empty" style="margin-top:6px"><div class="ill">${I.sun}</div><b>Pas de chantier aujourd'hui</b><p>Touche + pour en créer un.</p></div>`}
+      ${aCont.length ? `<div class="lab nb">À continuer · ${aCont.length}</div>${aCont.map(card).join('')}` : ''}
       ${offline()}${majTxt()}</div>${tabs('')}`;
   }
   let pFilt = 'tout';
